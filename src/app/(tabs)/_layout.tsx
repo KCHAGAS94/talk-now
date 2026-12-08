@@ -28,6 +28,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Meu Vocabulário', tabBarLabel: 'Vocabulário', tabBarIcon: icon('book') }} />
       <Tabs.Screen name="loop" options={{ title: 'Loop de Escuta', tabBarLabel: 'Loop', tabBarIcon: icon('repeat') }} />
       <Tabs.Screen name="practice" options={{ title: 'Prática', tabBarLabel: 'Prática', tabBarIcon: icon('barbell') }} />
+      <Tabs.Screen name="my-phrases" options={{ title: 'Minhas frases', tabBarLabel: 'Frases', tabBarIcon: icon('chatbubbles') }} />
       <Tabs.Screen name="stats" options={{ title: 'Progresso', tabBarLabel: 'Progresso', tabBarIcon: icon('stats-chart') }} />
     </Tabs>
   );

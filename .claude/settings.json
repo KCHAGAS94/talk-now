@@ -20,7 +20,8 @@
       "WebFetch(domain:docs.expo.dev)",
       "PowerShell(npx expo install expo-build-properties 2>&1)",
       "PowerShell(npx expo install expo-splash-screen 2>&1)",
-      "PowerShell(Add-Type -AssemblyName System.Drawing; $b=[System.Drawing.Bitmap]::FromFile\\(\"c:\\\\dev\\\\talk-now\\\\assets\\\\splash-icon.png\"\\); \"corner alpha: \" + $b.GetPixel\\(5,5\\).A + \" / pixel format: \" + $b.PixelFormat; $b.Dispose\\(\\))"
+      "PowerShell(Add-Type -AssemblyName System.Drawing; $b=[System.Drawing.Bitmap]::FromFile\\(\"c:\\\\dev\\\\talk-now\\\\assets\\\\splash-icon.png\"\\); \"corner alpha: \" + $b.GetPixel\\(5,5\\).A + \" / pixel format: \" + $b.PixelFormat; $b.Dispose\\(\\))",
+      "Bash(git mv *)"
     ]
   }
 }

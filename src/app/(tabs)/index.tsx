@@ -146,7 +146,7 @@ export default function PathScreen() {
           );
         })}
 
-        <Pressable style={({ pressed }) => [styles.ownCard, pressed && { opacity: 0.8 }]} onPress={() => router.push('/my-phrases')}>
+        <Pressable style={({ pressed }) => [styles.ownCard, pressed && { opacity: 0.8 }]} onPress={() => router.navigate('/my-phrases')}>
           <Ionicons name="create-outline" size={22} color={colors.primary} />
           <View style={{ flex: 1 }}>
             <Text style={styles.ownTitle}>Minhas frases ({ownPhrases.length})</Text>
