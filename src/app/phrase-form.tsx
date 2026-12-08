@@ -68,7 +68,7 @@ export default function PhraseFormScreen() {
         <Field label="Português *" value={portuguese} onChangeText={setPortuguese} placeholder="Eu acordo cedo todos os dias" autoCapitalize="sentences" />
 
         <View>
-          <Field label="Categoria / bloco" value={category} onChangeText={setCategory} placeholder="Bloco 1" autoCapitalize="sentences" />
+          <Field label="Categoria / bloco" value={category} onChangeText={setCategory} placeholder={DEFAULT_CATEGORY} autoCapitalize="sentences" />
           {categories.length > 0 && (
             <View style={styles.chips}>
               {categories.map((c) => (

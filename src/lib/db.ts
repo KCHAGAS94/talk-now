@@ -139,6 +139,19 @@ export async function seedVocabulary(items: NewPhrase[]): Promise<void> {
   });
 }
 
+/** Example groups from the first app version that are not part of the course. */
+const LEGACY_CATEGORIES = ['Bloco 1', 'Trabalho'];
+
+/** Moves phrases left in the old example groups to the default category, keeping audio and progress. */
+export async function moveLegacyCategories(): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `UPDATE phrases SET category = ? WHERE category IN (${LEGACY_CATEGORIES.map(() => '?').join(', ')})`,
+    DEFAULT_CATEGORY,
+    ...LEGACY_CATEGORIES,
+  );
+}
+
 export async function updatePhrase(id: string, p: NewPhrase): Promise<void> {
   const db = await getDb();
   const c = clean(p);

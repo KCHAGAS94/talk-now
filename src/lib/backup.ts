@@ -10,7 +10,7 @@ export const IMPORT_EXAMPLE = `[
     "english": "I wake up early every day",
     "phonetic": "Ái uéik ăp ér-li év-ri déi",
     "portuguese": "Eu acordo cedo todos os dias",
-    "category": "Bloco 1"
+    "category": "Minhas frases"
   },
   {
     "english": "See you tomorrow",

@@ -7,6 +7,7 @@ import * as db from './db';
 import type { NewPhrase, Phrase } from './types';
 
 const SEED_KEY = 'seededInitialVocabularyV1';
+const LEGACY_KEY = 'movedLegacyCategoriesV1';
 
 type Ctx = {
   ready: boolean;
@@ -52,6 +53,11 @@ export function PhrasesProvider({ children }: { children: ReactNode }) {
         if ((await db.getMeta(SEED_KEY)) !== '1') {
           await db.seedVocabulary(initialVocabulary as NewPhrase[]);
           await db.setMeta(SEED_KEY, '1');
+        }
+        // After seeding (which pulls course phrases out of the old groups), move the leftovers.
+        if ((await db.getMeta(LEGACY_KEY)) !== '1') {
+          await db.moveLegacyCategories();
+          await db.setMeta(LEGACY_KEY, '1');
         }
         await reload();
       } catch (e) {
