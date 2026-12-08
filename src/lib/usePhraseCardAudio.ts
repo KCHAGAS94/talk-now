@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import type { PlayingKind } from '@/components/PhraseCard';
 
-import { NORMAL_RATE, playFile, resolveAudio, SLOW_RATE, speak, stopAll } from './audio';
+import { playFile, resolveAudio, speak, stopAll } from './audio';
 import { usePhrases } from './PhrasesContext';
 import type { Phrase } from './types';
 import { useVoiceRecorder } from './useVoiceRecorder';
@@ -92,7 +92,7 @@ export function usePhraseCardAudio() {
   );
 
   const onSpeak = useCallback(
-    (p: Phrase, slow: boolean) => run(p, slow ? 'slow' : 'tts', () => speak(p.english, slow ? SLOW_RATE : NORMAL_RATE)),
+    (p: Phrase, rate: number) => run(p, 'tts', () => speak(p.english, rate)),
     [run],
   );
 

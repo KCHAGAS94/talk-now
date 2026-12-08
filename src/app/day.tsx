@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PhraseCard } from '@/components/PhraseCard';
 import { Button, Card, EmptyState, levelColor } from '@/components/ui';
@@ -14,6 +15,7 @@ export default function DayScreen() {
   const day = Number(params.day);
   const { progress } = usePhrases();
   const { cardProps } = usePhraseCardAudio();
+  const insets = useSafeAreaInsets();
 
   const stage = { level, day };
   const phrases = progress.phrasesByDay.get(day) ?? [];
@@ -45,7 +47,8 @@ export default function DayScreen() {
             ))}
           </ScrollView>
 
-          <View style={styles.footer}>
+          {/* Bottom inset keeps the button above Android's navigation bar (edge-to-edge). */}
+          <View style={[styles.footer, { paddingBottom: spacing.lg + insets.bottom }]}>
             <Button
               label={done ? 'Refazer lição' : 'Começar lição'}
               icon={done ? 'refresh' : 'play'}

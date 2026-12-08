@@ -2,12 +2,13 @@ import { File } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { NORMAL_RATE, playFile, resolveAudio, SLOW_RATE, speak, stopAll } from '@/lib/audio';
+import { playFile, resolveAudio, speak, stopAll } from '@/lib/audio';
 import { colors, inputStyle, radius, spacing } from '@/lib/theme';
 import { visibleParts, type Phrase } from '@/lib/types';
 import { useVoiceRecorder } from '@/lib/useVoiceRecorder';
 import { checkAnswer, normalizeWord, tokenize, type CheckResult, type Segment } from '@/lib/validator';
 
+import { NativeButton } from './NativeButton';
 import { PhraseText } from './PhraseText';
 import { Button, IconButton } from './ui';
 
@@ -27,7 +28,7 @@ function Prompt({ label, text }: { label: string; text: string }) {
   );
 }
 
-/** Audio buttons: the user's own recording (if any), native voice and slow native voice. */
+/** Audio buttons: the user's own recording (if any) and the native voice (hold to change speed). */
 export function ListenRow({
   phrase,
   showMine = true,
@@ -48,8 +49,7 @@ export function ListenRow({
       {showMine && (
         <IconButton icon="person" label="Minha voz" disabled={!mine} onPress={() => mine && play(() => playFile(mine))} />
       )}
-      <IconButton icon="volume-high" label="Nativo" onPress={() => play(() => speak(phrase.english, NORMAL_RATE))} />
-      <IconButton icon="volume-low" label="Lento" badge="0.75" onPress={() => play(() => speak(phrase.english, SLOW_RATE))} />
+      <NativeButton onPlay={(rate) => play(() => speak(phrase.english, rate))} />
     </View>
   );
 }
@@ -297,7 +297,7 @@ function RecordCompare({ phrase, rc, label = 'Gravar minha tentativa' }: { phras
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             <IconButton icon="refresh" label="Tentativa" disabled={!attempt} onPress={() => attempt && playFile(attempt)} />
             <IconButton icon="person" label="Original" disabled={!savedVoice} onPress={() => savedVoice && playFile(savedVoice)} />
-            <IconButton icon="volume-high" label="Nativo" onPress={() => speak(phrase.english)} />
+            <NativeButton onPlay={(rate) => speak(phrase.english, rate)} />
           </View>
         </View>
       )}

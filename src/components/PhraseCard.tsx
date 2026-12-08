@@ -5,10 +5,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '@/lib/theme';
 import { visibleParts, type Phrase } from '@/lib/types';
 
+import { NativeButton } from './NativeButton';
 import { PhraseText } from './PhraseText';
 import { IconButton } from './ui';
 
-export type PlayingKind = 'mine' | 'tts' | 'slow';
+export type PlayingKind = 'mine' | 'tts';
 
 type Props = {
   phrase: Phrase;
@@ -21,7 +22,7 @@ type Props = {
   onRecordHoldStart: (p: Phrase) => void;
   onRecordHoldEnd: () => void;
   onPlayMine: (p: Phrase) => void;
-  onSpeak: (p: Phrase, slow: boolean) => void;
+  onSpeak: (p: Phrase, rate: number) => void;
   onEdit?: (p: Phrase) => void;
   showCategory?: boolean;
 };
@@ -96,19 +97,7 @@ function PhraseCardBase({
           active={playing === 'mine'}
           onPress={() => onPlayMine(phrase)}
         />
-        <IconButton
-          icon={playing === 'tts' ? 'stop' : 'volume-high'}
-          label="Nativo"
-          active={playing === 'tts'}
-          onPress={() => onSpeak(phrase, false)}
-        />
-        <IconButton
-          icon={playing === 'slow' ? 'stop' : 'volume-low'}
-          label="Lento"
-          badge="0.75"
-          active={playing === 'slow'}
-          onPress={() => onSpeak(phrase, true)}
-        />
+        <NativeButton active={playing === 'tts'} onPlay={(rate) => onSpeak(phrase, rate)} />
       </View>
     </View>
   );
