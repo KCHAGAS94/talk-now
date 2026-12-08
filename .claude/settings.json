@@ -12,7 +12,15 @@
       "Bash(cmd //c \"C:\\\\\\\\Android\\\\\\\\cmdline-tools\\\\\\\\latest\\\\\\\\bin\\\\\\\\sdkmanager.bat --list\")",
       "PowerShell(echo y | & C:\\\\Android\\\\cmdline-tools\\\\latest\\\\bin\\\\sdkmanager.bat \"cmake;3.31.6\" | Select-Object -Last 3; & C:\\\\Android\\\\cmake\\\\3.31.6\\\\bin\\\\ninja.exe --version)",
       "PowerShell(npx tsc --noEmit; \"TSC=$LASTEXITCODE\"; npx expo lint; \"LINT=$LASTEXITCODE\")",
-      "PowerShell(cd c:\\\\dev\\\\talk-now; npx tsc --noEmit; \"TSC=$LASTEXITCODE\"; npx expo lint; \"LINT=$LASTEXITCODE\")"
+      "PowerShell(cd c:\\\\dev\\\\talk-now; npx tsc --noEmit; \"TSC=$LASTEXITCODE\"; npx expo lint; \"LINT=$LASTEXITCODE\")",
+      "PowerShell(& \"$env:ANDROID_HOME\\\\platform-tools\\\\adb.exe\" devices)",
+      "PowerShell(& \"$env:ANDROID_HOME\\\\platform-tools\\\\adb.exe\" devices -l)",
+      "PowerShell(Get-PnpDevice -PresentOnly | Where-Object { $_.Class -match 'WPD|AndroidUsbDeviceClass|USB|Portable' -or $_.FriendlyName -match 'Android|ADB|MTP|Phone|Xiaomi|Samsung|Motorola|Redmi' } | Select-Object Status, Class, FriendlyName | Format-Table -AutoSize)",
+      "PowerShell($adb=\"$env:ANDROID_HOME\\\\platform-tools\\\\adb.exe\"; & $adb kill-server; & $adb start-server; & $adb devices -l)",
+      "WebFetch(domain:docs.expo.dev)",
+      "PowerShell(npx expo install expo-build-properties 2>&1)",
+      "PowerShell(npx expo install expo-splash-screen 2>&1)",
+      "PowerShell(Add-Type -AssemblyName System.Drawing; $b=[System.Drawing.Bitmap]::FromFile\\(\"c:\\\\dev\\\\talk-now\\\\assets\\\\splash-icon.png\"\\); \"corner alpha: \" + $b.GetPixel\\(5,5\\).A + \" / pixel format: \" + $b.PixelFormat; $b.Dispose\\(\\))"
     ]
   }
 }
