@@ -33,6 +33,13 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
           completedAt INTEGER NOT NULL,
           PRIMARY KEY (level, day)
         );
+        CREATE TABLE IF NOT EXISTS notes (
+          level INTEGER NOT NULL,
+          day INTEGER NOT NULL,
+          text TEXT NOT NULL,
+          updatedAt INTEGER NOT NULL,
+          PRIMARY KEY (level, day)
+        );
       `);
       // v2: progressive levels. Installs from before this version lack the column.
       const cols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(phrases)');
@@ -247,6 +254,54 @@ export async function addXp(amount: number): Promise<number> {
   const total = (await getXp()) + amount;
   await setMeta('xp', String(total));
   return total;
+}
+
+// ---------- notes (one per lesson day) ----------
+
+export type NoteRecord = { level: number; day: number; text: string };
+
+export async function getNote(level: number, day: number): Promise<string> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ text: string }>('SELECT text FROM notes WHERE level = ? AND day = ?', level, day);
+  return row?.text ?? '';
+}
+
+/** Saves the note for a lesson day; an empty note is deleted. */
+export async function saveNote(level: number, day: number, text: string): Promise<void> {
+  const db = await getDb();
+  if (!text.trim()) {
+    await db.runAsync('DELETE FROM notes WHERE level = ? AND day = ?', level, day);
+    return;
+  }
+  await db.runAsync(
+    'INSERT OR REPLACE INTO notes (level, day, text, updatedAt) VALUES (?, ?, ?, ?)',
+    level,
+    day,
+    text,
+    Date.now(),
+  );
+}
+
+export async function getAllNotes(): Promise<NoteRecord[]> {
+  const db = await getDb();
+  return db.getAllAsync<NoteRecord>('SELECT level, day, text FROM notes ORDER BY level, day');
+}
+
+/** Restores notes from a backup without overwriting notes already on the device. */
+export async function importNotes(items: NoteRecord[]): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    for (const { level, day, text } of items) {
+      if (!text.trim()) continue;
+      await db.runAsync(
+        'INSERT OR IGNORE INTO notes (level, day, text, updatedAt) VALUES (?, ?, ?, ?)',
+        level,
+        day,
+        text,
+        Date.now(),
+      );
+    }
+  });
 }
 
 // ---------- meta ----------

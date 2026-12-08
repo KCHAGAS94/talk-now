@@ -2,7 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import type { Stage } from './course';
-import { localDay } from './db';
+import { getAllNotes, localDay, type NoteRecord } from './db';
 import type { NewPhrase, Phrase } from './types';
 
 export const IMPORT_EXAMPLE = `[
@@ -18,7 +18,14 @@ export const IMPORT_EXAMPLE = `[
   }
 ]`;
 
-type ParseResult = { items: NewPhrase[]; invalid: number; practiceDays: string[]; lessons: Stage[]; xp: number };
+type ParseResult = {
+  items: NewPhrase[];
+  invalid: number;
+  practiceDays: string[];
+  lessons: Stage[];
+  xp: number;
+  notes: NoteRecord[];
+};
 
 const pick = (o: Record<string, unknown>, ...keys: string[]): string => {
   for (const k of keys) {
@@ -70,7 +77,9 @@ export function parseImport(text: string, defaultCategory: string): ParseResult 
       level: typeof o.level === 'number' ? o.level : undefined,
     });
   }
-  const backup = Array.isArray(data) ? {} : (data as { practiceDays?: unknown; lessons?: unknown; xp?: unknown });
+  const backup = Array.isArray(data)
+    ? {}
+    : (data as { practiceDays?: unknown; lessons?: unknown; xp?: unknown; notes?: unknown });
   const practiceDays = Array.isArray(backup.practiceDays)
     ? backup.practiceDays.filter((d): d is string => typeof d === 'string')
     : [];
@@ -80,7 +89,13 @@ export function parseImport(text: string, defaultCategory: string): ParseResult 
       )
     : [];
   const xp = typeof backup.xp === 'number' && backup.xp > 0 ? Math.round(backup.xp) : 0;
-  return { items, invalid, practiceDays, lessons, xp };
+  const notes = Array.isArray(backup.notes)
+    ? backup.notes.filter(
+        (n): n is NoteRecord =>
+          !!n && typeof n === 'object' && Number.isInteger(n.level) && Number.isInteger(n.day) && typeof n.text === 'string',
+      )
+    : [];
+  return { items, invalid, practiceDays, lessons, xp, notes };
 }
 
 /** Writes a JSON backup of the texts and progress (recordings stay on the device) and opens the share sheet. */
@@ -92,6 +107,7 @@ export async function exportBackup(phrases: Phrase[], practiceDays: string[], le
     practiceDays,
     lessons: lessons.map(({ level, day }) => ({ level, day })),
     xp,
+    notes: await getAllNotes(),
     phrases: phrases.map(({ english, phonetic, portuguese, category, masteryLevel, level, createdAt }) => ({
       english,
       phonetic,

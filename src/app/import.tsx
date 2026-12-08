@@ -4,7 +4,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, Te
 
 import { Button, SectionLabel } from '@/components/ui';
 import { IMPORT_EXAMPLE, parseImport } from '@/lib/backup';
-import { addPracticeDays } from '@/lib/db';
+import { addPracticeDays, importNotes } from '@/lib/db';
 import { usePhrases } from '@/lib/PhrasesContext';
 import { colors, inputStyle, spacing } from '@/lib/theme';
 import { DEFAULT_CATEGORY } from '@/lib/types';
@@ -32,6 +32,7 @@ export default function ImportScreen() {
     setBusy(true);
     try {
       if (parsed.practiceDays.length) await addPracticeDays(parsed.practiceDays);
+      if (parsed.notes.length) await importNotes(parsed.notes);
       // Restoring a backup: keep the higher XP and add the finished lessons.
       if (parsed.lessons.length || parsed.xp > xp) await completeLessons(parsed.lessons, Math.max(0, parsed.xp - xp));
       const { added, skipped } = await addPhrases(parsed.items); // also reloads practice days and lessons
@@ -39,6 +40,7 @@ export default function ImportScreen() {
         `${added} frase(s) adicionada(s).`,
         skipped ? `${skipped} ignorada(s) por já existirem.` : '',
         parsed.lessons.length ? `${parsed.lessons.length} lição(ões) da trilha restaurada(s).` : '',
+        parsed.notes.length ? `${parsed.notes.length} anotação(ões) restaurada(s).` : '',
         parsed.invalid ? `${parsed.invalid} item(ns) sem "english"/"portuguese".` : '',
       ].filter(Boolean);
       Alert.alert('Importação concluída', notes.join('\n'), [{ text: 'OK', onPress: () => router.back() }]);

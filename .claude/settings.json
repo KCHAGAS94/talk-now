@@ -11,7 +11,8 @@
       "Read(//c/Android/cmdline-tools/**)",
       "Bash(cmd //c \"C:\\\\\\\\Android\\\\\\\\cmdline-tools\\\\\\\\latest\\\\\\\\bin\\\\\\\\sdkmanager.bat --list\")",
       "PowerShell(echo y | & C:\\\\Android\\\\cmdline-tools\\\\latest\\\\bin\\\\sdkmanager.bat \"cmake;3.31.6\" | Select-Object -Last 3; & C:\\\\Android\\\\cmake\\\\3.31.6\\\\bin\\\\ninja.exe --version)",
-      "PowerShell(npx tsc --noEmit; \"TSC=$LASTEXITCODE\"; npx expo lint; \"LINT=$LASTEXITCODE\")"
+      "PowerShell(npx tsc --noEmit; \"TSC=$LASTEXITCODE\"; npx expo lint; \"LINT=$LASTEXITCODE\")",
+      "PowerShell(cd c:\\\\dev\\\\talk-now; npx tsc --noEmit; \"TSC=$LASTEXITCODE\"; npx expo lint; \"LINT=$LASTEXITCODE\")"
     ]
   }
 }

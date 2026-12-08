@@ -1,7 +1,9 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DayNotes } from '@/components/DayNotes';
 import { PhraseCard } from '@/components/PhraseCard';
 import { Button, Card, EmptyState, levelColor } from '@/components/ui';
 import { usePhrases } from '@/lib/PhrasesContext';
@@ -16,6 +18,8 @@ export default function DayScreen() {
   const { progress } = usePhrases();
   const { cardProps } = usePhraseCardAudio();
   const insets = useSafeAreaInsets();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const keyboardOpen = useKeyboardOpen();
 
   const stage = { level, day };
   const phrases = progress.phrasesByDay.get(day) ?? [];
@@ -30,8 +34,9 @@ export default function DayScreen() {
       {!info || !unlocked ? (
         <EmptyState icon="lock-closed" title="Lição bloqueada" text="Conclua as lições anteriores da trilha para liberar esta." />
       ) : (
-        <>
-          <ScrollView contentContainerStyle={styles.container}>
+        // "padding" on Android too: with edge-to-edge the window no longer resizes for the keyboard.
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+          <ScrollView ref={scrollRef} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
             <Card style={{ gap: spacing.xs, borderColor: c }}>
               <Text style={[styles.levelName, { color: c }]}>
                 {info.short} · {info.name}
@@ -45,22 +50,44 @@ export default function DayScreen() {
             {phrases.map((p) => (
               <PhraseCard key={p.id} {...cardProps(p)} displayLevel={level} showCategory={false} />
             ))}
+
+            <DayNotes
+              level={level}
+              day={day}
+              onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300)}
+            />
           </ScrollView>
 
-          {/* Bottom inset keeps the button above Android's navigation bar (edge-to-edge). */}
-          <View style={[styles.footer, { paddingBottom: spacing.lg + insets.bottom }]}>
-            <Button
-              label={done ? 'Refazer lição' : 'Começar lição'}
-              icon={done ? 'refresh' : 'play'}
-              disabled={phrases.length === 0}
-              onPress={() => router.push({ pathname: '/lesson', params: { level: String(level), day: String(day) } })}
-            />
-            {done && <Text style={styles.doneNote}>✓ Lição concluída. Refazer dá XP extra.</Text>}
-          </View>
-        </>
+          {/* Hidden while typing notes so the keyboard leaves room for the text.
+              Bottom inset keeps the button above Android's navigation bar (edge-to-edge). */}
+          {!keyboardOpen && (
+            <View style={[styles.footer, { paddingBottom: spacing.lg + insets.bottom }]}>
+              <Button
+                label={done ? 'Refazer lição' : 'Começar lição'}
+                icon={done ? 'refresh' : 'play'}
+                disabled={phrases.length === 0}
+                onPress={() => router.push({ pathname: '/lesson', params: { level: String(level), day: String(day) } })}
+              />
+              {done && <Text style={styles.doneNote}>✓ Lição concluída. Refazer dá XP extra.</Text>}
+            </View>
+          )}
+        </KeyboardAvoidingView>
       )}
     </View>
   );
+}
+
+function useKeyboardOpen(): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return open;
 }
 
 const styles = StyleSheet.create({
