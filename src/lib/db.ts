@@ -1,6 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 
-import { DEFAULT_CATEGORY, MAX_MASTERY, type NewPhrase, type Phrase } from './types';
+import { DEFAULT_CATEGORY, MASTERED_LEVEL, MAX_MASTERY, MIN_LEVEL, type NewPhrase, type Phrase } from './types';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
@@ -27,7 +27,18 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
           key TEXT PRIMARY KEY NOT NULL,
           value TEXT
         );
+        CREATE TABLE IF NOT EXISTS lessons (
+          level INTEGER NOT NULL,
+          day INTEGER NOT NULL,
+          completedAt INTEGER NOT NULL,
+          PRIMARY KEY (level, day)
+        );
       `);
+      // v2: progressive levels. Installs from before this version lack the column.
+      const cols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(phrases)');
+      if (!cols.some((c) => c.name === 'level')) {
+        await db.execAsync('ALTER TABLE phrases ADD COLUMN level INTEGER NOT NULL DEFAULT 1');
+      }
       return db;
     })();
   }
@@ -40,7 +51,9 @@ export function newId(): string {
 
 export async function getAllPhrases(): Promise<Phrase[]> {
   const db = await getDb();
-  return db.getAllAsync<Phrase>('SELECT * FROM phrases ORDER BY createdAt DESC');
+  const rows = await db.getAllAsync<Phrase>('SELECT * FROM phrases ORDER BY createdAt ASC');
+  // Group by category in natural order ("Dia 2" before "Dia 10"), oldest first inside each.
+  return rows.sort((a, b) => a.category.localeCompare(b.category, 'pt-BR', { numeric: true }) || a.createdAt - b.createdAt);
 }
 
 function clean(p: NewPhrase) {
@@ -50,7 +63,12 @@ function clean(p: NewPhrase) {
     phonetic: (p.phonetic ?? '').trim(),
     category: (p.category ?? '').trim() || DEFAULT_CATEGORY,
     masteryLevel: Math.max(0, Math.min(MAX_MASTERY, Math.round(Number(p.masteryLevel) || 0))),
+    level: clampLevel(p.level),
   };
+}
+
+function clampLevel(level: unknown): number {
+  return Math.max(MIN_LEVEL, Math.min(MASTERED_LEVEL, Math.round(Number(level) || MIN_LEVEL)));
 }
 
 /** Inserts phrases in one transaction. Phrases whose English text already exists are skipped. */
@@ -76,14 +94,17 @@ export async function insertPhrases(items: NewPhrase[]): Promise<{ added: number
       }
       // Later items get slightly later timestamps so a batch keeps its order.
       await db.runAsync(
-        'INSERT INTO phrases (id, english, phonetic, portuguese, category, audioUri, masteryLevel, createdAt) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)',
+        'INSERT INTO phrases (id, english, phonetic, portuguese, category, audioUri, masteryLevel, level, createdAt) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
         newId(),
         p.english,
         p.phonetic,
         p.portuguese,
         p.category,
         p.masteryLevel,
-        now - i,
+        p.level,
+        // Later items get earlier timestamps; the list shows newest first, so
+        // a batch keeps its file order when sorted oldest-first (loop, days).
+        now - (items.length - i),
       );
       added++;
     }
@@ -91,15 +112,36 @@ export async function insertPhrases(items: NewPhrase[]): Promise<{ added: number
   return { added, skipped };
 }
 
+/**
+ * Inserts the bundled course. Phrases the user already has (same English text)
+ * are kept with their audio and progress, but moved into the course day when
+ * they still sit in one of the old example categories.
+ */
+export async function seedVocabulary(items: NewPhrase[]): Promise<void> {
+  const db = await getDb();
+  await insertPhrases(items);
+  await db.withTransactionAsync(async () => {
+    for (const p of items) {
+      await db.runAsync(
+        "UPDATE phrases SET category = ?, phonetic = CASE WHEN phonetic = '' THEN ? ELSE phonetic END WHERE lower(english) = lower(?) AND category IN ('Bloco 1', 'Trabalho')",
+        p.category ?? DEFAULT_CATEGORY,
+        p.phonetic ?? '',
+        p.english.trim(),
+      );
+    }
+  });
+}
+
 export async function updatePhrase(id: string, p: NewPhrase): Promise<void> {
   const db = await getDb();
   const c = clean(p);
   await db.runAsync(
-    'UPDATE phrases SET english = ?, phonetic = ?, portuguese = ?, category = ? WHERE id = ?',
+    'UPDATE phrases SET english = ?, phonetic = ?, portuguese = ?, category = ?, level = COALESCE(?, level) WHERE id = ?',
     c.english,
     c.phonetic,
     c.portuguese,
     c.category,
+    p.level === undefined ? null : c.level,
     id,
   );
 }
@@ -177,6 +219,34 @@ export function computeStreaks(days: string[]): { current: number; best: number 
     last = date;
   }
   return { current, best: Math.max(best, current) };
+}
+
+// ---------- course lessons / XP ----------
+
+export type LessonRecord = { level: number; day: number };
+
+export async function getCompletedLessons(): Promise<LessonRecord[]> {
+  const db = await getDb();
+  return db.getAllAsync<LessonRecord>('SELECT level, day FROM lessons ORDER BY level, day');
+}
+
+export async function completeLessons(items: LessonRecord[]): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    for (const { level, day } of items) {
+      await db.runAsync('INSERT OR IGNORE INTO lessons (level, day, completedAt) VALUES (?, ?, ?)', level, day, Date.now());
+    }
+  });
+}
+
+export async function getXp(): Promise<number> {
+  return Number(await getMeta('xp')) || 0;
+}
+
+export async function addXp(amount: number): Promise<number> {
+  const total = (await getXp()) + amount;
+  await setMeta('xp', String(total));
+  return total;
 }
 
 // ---------- meta ----------

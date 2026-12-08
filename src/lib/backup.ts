@@ -1,6 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
+import type { Stage } from './course';
 import { localDay } from './db';
 import type { NewPhrase, Phrase } from './types';
 
@@ -17,7 +18,7 @@ export const IMPORT_EXAMPLE = `[
   }
 ]`;
 
-type ParseResult = { items: NewPhrase[]; invalid: number; practiceDays: string[] };
+type ParseResult = { items: NewPhrase[]; invalid: number; practiceDays: string[]; lessons: Stage[]; xp: number };
 
 const pick = (o: Record<string, unknown>, ...keys: string[]): string => {
   for (const k of keys) {
@@ -66,25 +67,37 @@ export function parseImport(text: string, defaultCategory: string): ParseResult 
       phonetic: pick(o, 'phonetic', 'ph', 'pronunciation'),
       category: pick(o, 'category', 'bloco', 'block') || defaultCategory,
       masteryLevel: typeof o.masteryLevel === 'number' ? o.masteryLevel : undefined,
+      level: typeof o.level === 'number' ? o.level : undefined,
     });
   }
-  const days = !Array.isArray(data) && (data as { practiceDays?: unknown }).practiceDays;
-  const practiceDays = Array.isArray(days) ? days.filter((d): d is string => typeof d === 'string') : [];
-  return { items, invalid, practiceDays };
+  const backup = Array.isArray(data) ? {} : (data as { practiceDays?: unknown; lessons?: unknown; xp?: unknown });
+  const practiceDays = Array.isArray(backup.practiceDays)
+    ? backup.practiceDays.filter((d): d is string => typeof d === 'string')
+    : [];
+  const lessons = Array.isArray(backup.lessons)
+    ? backup.lessons.filter(
+        (l): l is Stage => !!l && typeof l === 'object' && Number.isInteger(l.level) && Number.isInteger(l.day),
+      )
+    : [];
+  const xp = typeof backup.xp === 'number' && backup.xp > 0 ? Math.round(backup.xp) : 0;
+  return { items, invalid, practiceDays, lessons, xp };
 }
 
-/** Writes a JSON backup of the texts (recordings stay on the device) and opens the share sheet. */
-export async function exportBackup(phrases: Phrase[], practiceDays: string[]): Promise<void> {
+/** Writes a JSON backup of the texts and progress (recordings stay on the device) and opens the share sheet. */
+export async function exportBackup(phrases: Phrase[], practiceDays: string[], lessons: Stage[], xp: number): Promise<void> {
   const payload = {
     app: 'MyEnglishLoop',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     practiceDays,
-    phrases: phrases.map(({ english, phonetic, portuguese, category, masteryLevel, createdAt }) => ({
+    lessons: lessons.map(({ level, day }) => ({ level, day })),
+    xp,
+    phrases: phrases.map(({ english, phonetic, portuguese, category, masteryLevel, level, createdAt }) => ({
       english,
       phonetic,
       portuguese,
       category,
+      level,
       masteryLevel,
       createdAt,
     })),

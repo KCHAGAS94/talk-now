@@ -28,6 +28,12 @@ function RootStack() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="phrase-form" options={{ presentation: 'modal', title: 'Frase' }} />
       <Stack.Screen name="import" options={{ presentation: 'modal', title: 'Importar JSON' }} />
+      <Stack.Screen name="day" options={{ title: 'Lição' }} />
+      <Stack.Screen name="my-phrases" options={{ title: 'Minhas frases' }} />
+      <Stack.Screen
+        name="lesson"
+        options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false }}
+      />
     </Stack>
   );
 }

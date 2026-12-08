@@ -15,6 +15,7 @@ import {
   stopKeepAlive,
   updateKeepAlive,
 } from '@/lib/audio';
+import { practicePhrases } from '@/lib/course';
 import { getMeta, setMeta } from '@/lib/db';
 import { usePhrases } from '@/lib/PhrasesContext';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -47,7 +48,10 @@ function hash(s: string): number {
 }
 
 export default function LoopScreen() {
-  const { phrases, categories, markPracticed } = usePhrases();
+  const { progress, markPracticed } = usePhrases();
+  // Only unlocked content: finished days, the current lesson's day and the user's own phrases.
+  const phrases = useMemo(() => practicePhrases(progress, true), [progress]);
+  const categories = useMemo(() => [...new Set(phrases.map((p) => p.category))], [phrases]);
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
   const [index, setIndex] = useState(0);
   const [repeat, setRepeat] = useState(1);
@@ -191,7 +195,7 @@ export default function LoopScreen() {
   };
 
   if (phrases.length === 0) {
-    return <EmptyState icon="repeat" title="Nada para tocar" text="Adicione frases na aba Vocabulário para montar o seu loop." />;
+    return <EmptyState icon="repeat" title="Nada para tocar" text="O loop toca as frases que você já liberou na trilha. Comece o Dia 1 na aba Vocabulário." />;
   }
 
   const stageLabel =

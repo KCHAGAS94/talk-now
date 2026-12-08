@@ -6,6 +6,7 @@ import {
 } from 'expo-audio';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Speech from 'expo-speech';
+import { Alert } from 'react-native';
 
 // ---------- storage of user recordings ----------
 
@@ -112,9 +113,60 @@ export async function playFile(uri: string): Promise<void> {
 export const NORMAL_RATE = 1.0;
 export const SLOW_RATE = 0.75;
 
+// ---------- choosing a real English voice ----------
+//
+// Passing only `language: 'en-US'` is not enough on many Android phones: when the
+// engine has no English voice ready it silently falls back to the system voice
+// (pt-BR), which reads "I" as "i" instead of "ai". So we pick an installed
+// English voice explicitly and pass its identifier.
+
+let englishVoice: string | null = null;
+let warnedNoEnglishVoice = false;
+
+function voiceScore(v: Speech.Voice): number {
+  const lang = v.language.replace('_', '-').toLowerCase();
+  const id = v.identifier.toLowerCase();
+  let score = 0;
+  if (lang === 'en-us') score += 100;
+  else if (lang.startsWith('en-')) score += 50;
+  if (id.includes('local')) score += 20; // works offline
+  if (id.includes('network')) score -= 40; // Android voices that need internet
+  if (id.includes('notinstalled')) score -= 100;
+  if (v.quality === Speech.VoiceQuality.Enhanced) score += 10;
+  return score;
+}
+
+async function findEnglishVoice(): Promise<string | null> {
+  if (englishVoice) return englishVoice;
+  try {
+    const voices = await Speech.getAvailableVoicesAsync();
+    const english = voices
+      .filter((v) => v.language.toLowerCase().startsWith('en'))
+      .sort((a, b) => voiceScore(b) - voiceScore(a));
+    // Not cached when empty: Android may list no voices until its engine has started.
+    englishVoice = english[0]?.identifier ?? null;
+  } catch {
+    englishVoice = null;
+  }
+  return englishVoice;
+}
+
+function warnNoEnglishVoice() {
+  if (warnedNoEnglishVoice) return;
+  warnedNoEnglishVoice = true;
+  Alert.alert(
+    'Voz em inglês não encontrada',
+    'O celular não tem uma voz em inglês instalada, então a pronúncia pode sair com sotaque em português.\n\n' +
+      'Para corrigir: Configurações → Sistema → Idioma → Saída de conversão de texto em voz → Mecanismo do Google → ' +
+      'Instalar dados de voz → English (United States). Depois feche e abra o app.',
+  );
+}
+
 /** Speaks English text with the system TTS and resolves when done or stopped. */
 export async function speak(text: string, rate = NORMAL_RATE): Promise<void> {
   await stopAll();
+  const voice = await findEnglishVoice();
+  if (!voice) warnNoEnglishVoice();
   return new Promise<void>((resolve) => {
     let done = false;
     const finish = () => {
@@ -128,6 +180,7 @@ export async function speak(text: string, rate = NORMAL_RATE): Promise<void> {
     cancelCurrent = finish;
     Speech.speak(text, {
       language: 'en-US',
+      ...(voice ? { voice } : {}),
       rate,
       onDone: finish,
       onStopped: finish,

@@ -1,26 +1,33 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { BlankExercise, ShadowExercise, WriteExercise } from '@/components/exercises';
-import { Button, Card, Chip, EmptyState, SectionLabel, Segmented } from '@/components/ui';
+import { BlankExercise, DictationExercise, ShadowExercise, WriteExercise } from '@/components/exercises';
+import { Button, Card, Chip, ChipRow, EmptyState, SectionLabel, Segmented } from '@/components/ui';
 import { stopAll } from '@/lib/audio';
+import { practicePhrases } from '@/lib/course';
 import { usePhrases } from '@/lib/PhrasesContext';
 import { colors, radius, spacing } from '@/lib/theme';
 import type { Phrase } from '@/lib/types';
 
-type QType = 'write' | 'blank' | 'shadow';
+type QType = 'write' | 'blank' | 'shadow' | 'dictation';
 type Question = { key: string; type: QType; phrase: Phrase };
 
 const TYPE_LABEL: Record<QType, string> = {
   write: 'Escrita exata',
   blank: 'Completar a lacuna',
   shadow: 'Treino de fala',
+  dictation: 'Ditado',
 };
 
-function buildSession(phrases: Phrase[], count: number, types: QType[]): Question[] {
+const EXERCISE = { write: WriteExercise, blank: BlankExercise, shadow: ShadowExercise, dictation: DictationExercise };
+
+/** XP for each correct answer in free practice. */
+const XP_PER_CORRECT = 2;
+
+function buildSession(pool: Phrase[], count: number, types: QType[]): Question[] {
   // Weaker phrases are more likely to be picked.
-  const weighted = phrases
+  const weighted = pool
     .map((p) => ({ p, r: Math.random() * (6 - p.masteryLevel) }))
     .sort((a, b) => b.r - a.r)
     .map((x) => x.p);
@@ -31,18 +38,28 @@ function buildSession(phrases: Phrase[], count: number, types: QType[]): Questio
   });
 }
 
+const ALL = '__all__';
+
 export default function PracticeScreen() {
-  const { phrases, changeMastery, markPracticed } = usePhrases();
+  const { phrases, progress, changeMastery, markPracticed, addXp } = usePhrases();
   const [count, setCount] = useState(5);
-  const [types, setTypes] = useState<QType[]>(['write', 'blank', 'shadow']);
+  const [types, setTypes] = useState<QType[]>(['write', 'blank', 'shadow', 'dictation']);
+  const [group, setGroup] = useState(ALL);
   const [session, setSession] = useState<Question[] | null>(null);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<(boolean | null)[]>([]);
 
   useFocusEffect(useCallback(() => () => void stopAll(), []));
 
+  // Only what the learner has already studied: finished course days + their own phrases.
+  const unlocked = useMemo(() => practicePhrases(progress), [progress]);
+  const groups = useMemo(() => [...new Set(unlocked.map((p) => p.category))], [unlocked]);
+  const activeGroup = group !== ALL && groups.includes(group) ? group : ALL;
+  const pool = useMemo(() => unlocked.filter((p) => activeGroup === ALL || p.category === activeGroup), [unlocked, activeGroup]);
+
   const start = () => {
-    const qs = buildSession(phrases, count, types);
+    if (!pool.length) return;
+    const qs = buildSession(pool, count, types);
     setSession(qs);
     setAnswers(qs.map(() => null));
     setIndex(0);
@@ -51,8 +68,16 @@ export default function PracticeScreen() {
   const toggleType = (t: QType) =>
     setTypes((cur) => (cur.includes(t) ? (cur.length > 1 ? cur.filter((x) => x !== t) : cur) : [...cur, t]));
 
-  if (phrases.length === 0) {
-    return <EmptyState icon="barbell-outline" title="Sem frases para praticar" text="Os exercícios usam só o vocabulário salvo no aparelho. Adicione frases primeiro." />;
+  if (unlocked.length === 0) {
+    return (
+      <EmptyState
+        icon="lock-closed-outline"
+        title="Tempo Livre bloqueado"
+        text="O Tempo Livre usa as frases dos dias que você já concluiu na trilha. Conclua o Dia 1 para liberar."
+      >
+        <Button label="Ir para a trilha" icon="map" onPress={() => router.navigate('/')} />
+      </EmptyState>
+    );
   }
 
   // ---------- setup ----------
@@ -62,10 +87,25 @@ export default function PracticeScreen() {
         <Card style={{ gap: spacing.sm }}>
           <Text style={styles.title}>Tempo Livre</Text>
           <Text style={styles.muted}>
-            Uma sessão rápida com frases sorteadas do seu vocabulário ({phrases.length} salvas). As que você ainda domina menos
-            aparecem com mais frequência.
+            Revise as frases dos dias que você já concluiu ({progress.practicedDays.length}{' '}
+            {progress.practicedDays.length === 1 ? 'dia' : 'dias'}, {unlocked.length} frases). As que você erra mais aparecem com
+            mais frequência. Cada acerto vale {XP_PER_CORRECT} XP.
           </Text>
         </Card>
+
+        {groups.length > 1 && (
+          <View style={{ gap: spacing.xs, marginHorizontal: -spacing.lg }}>
+            <View style={{ paddingHorizontal: spacing.lg }}>
+              <SectionLabel>Dia</SectionLabel>
+            </View>
+            <ChipRow>
+              <Chip label="Todos" selected={activeGroup === ALL} onPress={() => setGroup(ALL)} />
+              {groups.map((g) => (
+                <Chip key={g} label={g} selected={activeGroup === g} onPress={() => setGroup(g)} />
+              ))}
+            </ChipRow>
+          </View>
+        )}
 
         <View style={{ gap: spacing.xs }}>
           <SectionLabel>Número de questões</SectionLabel>
@@ -81,7 +121,7 @@ export default function PracticeScreen() {
           </View>
         </View>
 
-        <Button label="Começar" icon="play" onPress={start} />
+        <Button label="Começar" icon="play" onPress={start} disabled={!pool.length} />
       </ScrollView>
     );
   }
@@ -95,6 +135,7 @@ export default function PracticeScreen() {
           <Text style={styles.score}>
             {right}/{session.length}
           </Text>
+          <Text style={[styles.muted, { color: colors.accent, fontWeight: '800' }]}>+{right * XP_PER_CORRECT} XP</Text>
           <Text style={styles.muted}>{right === session.length ? 'Sessão perfeita! 🎉' : 'Sessão concluída. Bora de novo?'}</Text>
         </Card>
         <View style={{ gap: spacing.sm }}>
@@ -103,7 +144,9 @@ export default function PracticeScreen() {
               <Text style={{ color: answers[i] ? colors.success : colors.danger, fontWeight: '800' }}>{answers[i] ? '✓' : '✗'}</Text>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: colors.text, fontWeight: '700' }}>{q.phrase.english}</Text>
-                <Text style={{ color: colors.textFaint, fontSize: 12 }}>{TYPE_LABEL[q.type]}</Text>
+                <Text style={{ color: colors.textFaint, fontSize: 12 }}>
+                  {q.phrase.category} · {TYPE_LABEL[q.type]}
+                </Text>
               </View>
             </View>
           ))}
@@ -117,10 +160,13 @@ export default function PracticeScreen() {
   // ---------- question ----------
   const q = session[index];
   const answered = answers[index] !== null;
+  // Keep using the session's phrase object, but pick up a new recording if one was made.
+  const live = phrases.find((p) => p.id === q.phrase.id) ?? q.phrase;
 
   const onAnswered = (correct: boolean) => {
     setAnswers((a) => a.map((v, i) => (i === index ? correct : v)));
     changeMastery(q.phrase.id, correct ? 1 : -1);
+    if (correct) addXp(XP_PER_CORRECT);
     markPracticed();
   };
 
@@ -129,7 +175,7 @@ export default function PracticeScreen() {
     setIndex((i) => i + 1);
   };
 
-  const Exercise = q.type === 'write' ? WriteExercise : q.type === 'blank' ? BlankExercise : ShadowExercise;
+  const Exercise = EXERCISE[q.type];
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
@@ -146,8 +192,7 @@ export default function PracticeScreen() {
           <View style={[styles.progressFill, { width: `${((index + (answered ? 1 : 0)) / session.length) * 100}%` }]} />
         </View>
 
-        {/* The phrase object is frozen at session start so mastery updates don't remount the exercise. */}
-        <Exercise key={q.key} phrase={q.phrase} all={phrases} onAnswered={onAnswered} />
+        <Exercise key={q.key} phrase={live} all={phrases} onAnswered={onAnswered} />
 
         {answered && <Button label={index + 1 < session.length ? 'Próxima' : 'Ver resultado'} icon="arrow-forward" onPress={next} />}
       </ScrollView>

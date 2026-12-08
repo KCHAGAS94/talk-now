@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button, Chip, SectionLabel } from '@/components/ui';
 import { speak } from '@/lib/audio';
@@ -16,7 +16,7 @@ export default function PhraseFormScreen() {
   const [english, setEnglish] = useState(existing?.english ?? '');
   const [phonetic, setPhonetic] = useState(existing?.phonetic ?? '');
   const [portuguese, setPortuguese] = useState(existing?.portuguese ?? '');
-  const [category, setCategory] = useState(existing?.category ?? categories[0] ?? DEFAULT_CATEGORY);
+  const [category, setCategory] = useState(existing?.category ?? DEFAULT_CATEGORY);
   const [saving, setSaving] = useState(false);
 
   const canSave = english.trim().length > 0 && portuguese.trim().length > 0 && !saving;
@@ -78,6 +78,10 @@ export default function PhraseFormScreen() {
           )}
         </View>
 
+        <Text style={styles.levelHint}>
+          Use a categoria &quot;Dia N&quot; (ex.: Dia 31) para a frase entrar na trilha. Outras categorias ficam em &quot;Minhas frases&quot;.
+        </Text>
+
         <Button label={existing ? 'Salvar alterações' : 'Adicionar frase'} icon="checkmark" onPress={save} disabled={!canSave} />
         {existing && <Button label="Excluir frase" icon="trash" variant="danger" onPress={confirmDelete} />}
       </ScrollView>
@@ -118,5 +122,6 @@ function Field({
 const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 48 },
   input: inputStyle,
+  levelHint: { color: colors.textFaint, fontSize: 12, lineHeight: 17, marginTop: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
 });

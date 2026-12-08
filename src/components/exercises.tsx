@@ -4,14 +4,14 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { NORMAL_RATE, playFile, resolveAudio, SLOW_RATE, speak, stopAll } from '@/lib/audio';
 import { colors, inputStyle, radius, spacing } from '@/lib/theme';
-import type { Phrase } from '@/lib/types';
+import { visibleParts, type Phrase } from '@/lib/types';
 import { useVoiceRecorder } from '@/lib/useVoiceRecorder';
 import { checkAnswer, normalizeWord, tokenize, type CheckResult, type Segment } from '@/lib/validator';
 
 import { PhraseText } from './PhraseText';
 import { Button, IconButton } from './ui';
 
-type ExerciseProps = {
+export type ExerciseProps = {
   phrase: Phrase;
   /** All saved phrases, used e.g. for distractor words. */
   all: Phrase[];
@@ -27,63 +27,51 @@ function Prompt({ label, text }: { label: string; text: string }) {
   );
 }
 
-function ListenRow({ text }: { text: string }) {
+/** Audio buttons: the user's own recording (if any), native voice and slow native voice. */
+export function ListenRow({
+  phrase,
+  showMine = true,
+  onPlayed,
+}: {
+  phrase: Phrase;
+  showMine?: boolean;
+  /** Called whenever any of the buttons is pressed. */
+  onPlayed?: () => void;
+}) {
+  const mine = showMine ? resolveAudio(phrase.audioUri) : null;
+  const play = (task: () => void) => {
+    onPlayed?.();
+    task();
+  };
   return (
     <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-      <IconButton icon="volume-high" label="Ouvir" onPress={() => speak(text, NORMAL_RATE)} />
-      <IconButton icon="volume-low" label="Lento" badge="0.75" onPress={() => speak(text, SLOW_RATE)} />
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 1. Escrita exata (active recall)
-// ---------------------------------------------------------------------------
-
-export function WriteExercise({ phrase, onAnswered }: ExerciseProps) {
-  const [typed, setTyped] = useState('');
-  const [result, setResult] = useState<CheckResult | null>(null);
-
-  const check = () => {
-    if (!typed.trim() || result) return;
-    const r = checkAnswer(phrase.english, typed);
-    setResult(r);
-    onAnswered(r.correct);
-    if (r.correct) speak(phrase.english);
-  };
-
-  return (
-    <View style={styles.body}>
-      <Prompt label="Escreva em inglês" text={phrase.portuguese} />
-      <ListenRow text={phrase.english} />
-      <TextInput
-        value={typed}
-        onChangeText={setTyped}
-        editable={!result}
-        placeholder="Digite a frase em inglês…"
-        placeholderTextColor={colors.textFaint}
-        autoCapitalize="none"
-        autoCorrect={false}
-        spellCheck={false}
-        multiline
-        onSubmitEditing={check}
-        submitBehavior="blurAndSubmit"
-        returnKeyType="done"
-        style={[inputStyle, { minHeight: 64, fontSize: 18 }]}
-      />
-      {!result ? (
-        <Button label="Verificar" icon="checkmark" onPress={check} disabled={!typed.trim()} />
-      ) : (
-        <DiffView result={result} phrase={phrase} />
+      {showMine && (
+        <IconButton icon="person" label="Minha voz" disabled={!mine} onPress={() => mine && play(() => playFile(mine))} />
       )}
+      <IconButton icon="volume-high" label="Nativo" onPress={() => play(() => speak(phrase.english, NORMAL_RATE))} />
+      <IconButton icon="volume-low" label="Lento" badge="0.75" onPress={() => play(() => speak(phrase.english, SLOW_RATE))} />
     </View>
   );
 }
+
+function Verdict({ correct, text }: { correct: boolean; text: string }) {
+  return (
+    <View style={[styles.verdict, { backgroundColor: correct ? colors.successDim : colors.dangerDim }]}>
+      <Text style={{ color: correct ? colors.success : colors.danger, fontWeight: '800', fontSize: 16 }}>
+        {correct ? '✓ ' : '✗ '}
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Typed-answer checking (shared by "Escrita exata" and the level-4 dictation)
+// ---------------------------------------------------------------------------
 
 function DiffView({ result, phrase }: { result: CheckResult; phrase: Phrase }) {
   return (
     <View style={{ gap: spacing.md }}>
-      <Verdict correct={result.correct} text={result.correct ? 'Perfeito!' : `${Math.round(result.score * 100)}% das palavras certas`} />
       <View style={styles.diff}>
         {result.segments.map((s, i) => (
           <SegmentView key={i} s={s} />
@@ -145,19 +133,402 @@ function LegendItem({ color, label }: { color: string; label: string }) {
   );
 }
 
-function Verdict({ correct, text }: { correct: boolean; text: string }) {
+/**
+ * Text field + "Verificar" + word/letter diff. `onResult` fires once per attempt;
+ * with `allowRetry` the user can try again after a wrong answer.
+ */
+export function DictationBox({
+  phrase,
+  onResult,
+  allowRetry,
+  placeholder = 'Digite a frase em inglês…',
+  successText = 'Perfeito!',
+}: {
+  phrase: Phrase;
+  onResult: (correct: boolean) => void;
+  allowRetry?: boolean;
+  placeholder?: string;
+  successText?: string;
+}) {
+  const [typed, setTyped] = useState('');
+  const [result, setResult] = useState<CheckResult | null>(null);
+  // Captured when checking: the phrase's level (and so the props) may change right after.
+  const [message, setMessage] = useState(successText);
+
+  const check = () => {
+    if (!typed.trim() || result) return;
+    const r = checkAnswer(phrase.english, typed);
+    setResult(r);
+    setMessage(successText);
+    onResult(r.correct);
+    if (r.correct) speak(phrase.english);
+  };
+
   return (
-    <View style={[styles.verdict, { backgroundColor: correct ? colors.successDim : colors.dangerDim }]}>
-      <Text style={{ color: correct ? colors.success : colors.danger, fontWeight: '800', fontSize: 16 }}>
-        {correct ? '✓ ' : '✗ '}
-        {text}
-      </Text>
+    <View style={{ gap: spacing.md }}>
+      <TextInput
+        value={typed}
+        onChangeText={setTyped}
+        editable={!result}
+        placeholder={placeholder}
+        placeholderTextColor={colors.textFaint}
+        autoCapitalize="none"
+        autoCorrect={false}
+        spellCheck={false}
+        multiline
+        onSubmitEditing={check}
+        submitBehavior="blurAndSubmit"
+        returnKeyType="done"
+        style={[inputStyle, { minHeight: 56, fontSize: 18 }]}
+      />
+      {!result ? (
+        <Button label="Verificar" icon="checkmark" onPress={check} disabled={!typed.trim()} />
+      ) : (
+        <>
+          <Verdict
+            correct={result.correct}
+            text={result.correct ? message : `${Math.round(result.score * 100)}% das palavras certas`}
+          />
+          <DiffView result={result} phrase={phrase} />
+          {allowRetry && !result.correct && (
+            <Button
+              label="Tentar de novo"
+              icon="refresh"
+              variant="secondary"
+              onPress={() => {
+                setResult(null);
+                setTyped('');
+              }}
+            />
+          )}
+        </>
+      )}
     </View>
   );
 }
 
 // ---------------------------------------------------------------------------
-// 2. Completar a lacuna
+// Record an attempt, then hear it next to the reference
+// ---------------------------------------------------------------------------
+
+type CompareStage = 'ready' | 'recording' | 'comparing' | 'compared';
+
+function useRecordCompare(phrase: Phrase) {
+  const recorder = useVoiceRecorder();
+  const [stage, setStage] = useState<CompareStage>('ready');
+  const [attempt, setAttempt] = useState<string | null>(null);
+  const [now, setNow] = useState<'attempt' | 'reference' | null>(null);
+  const attemptRef = useRef<string | null>(null);
+  const savedVoice = resolveAudio(phrase.audioUri);
+
+  // Throw the practice take away when leaving the question.
+  useEffect(
+    () => () => {
+      stopAll();
+      if (attemptRef.current) {
+        try {
+          new File(attemptRef.current).delete();
+        } catch {
+          // Temporary file; the OS cleans the cache anyway.
+        }
+      }
+    },
+    [],
+  );
+
+  const compare = async (uri: string | null) => {
+    setStage('comparing');
+    if (uri) {
+      setNow('attempt');
+      await playFile(uri);
+    }
+    setNow('reference');
+    if (savedVoice) await playFile(savedVoice);
+    else await speak(phrase.english);
+    setNow(null);
+    setStage('compared');
+  };
+
+  const toggleRecord = async () => {
+    if (stage === 'recording') {
+      const uri = await recorder.stop();
+      attemptRef.current = uri;
+      setAttempt(uri);
+      compare(uri);
+    } else {
+      const ok = await recorder.start(phrase.id);
+      if (ok) setStage('recording');
+    }
+  };
+
+  return { stage, attempt, now, savedVoice, toggleRecord };
+}
+
+function RecordCompare({ phrase, rc, label = 'Gravar minha tentativa' }: { phrase: Phrase; rc: ReturnType<typeof useRecordCompare>; label?: string }) {
+  const { stage, attempt, now, savedVoice, toggleRecord } = rc;
+  return (
+    <View style={{ gap: spacing.md }}>
+      {(stage === 'ready' || stage === 'recording' || stage === 'compared') && (
+        <Pressable
+          onPress={toggleRecord}
+          style={({ pressed }) => [
+            styles.bigMic,
+            stage === 'recording' && { backgroundColor: colors.danger },
+            stage === 'compared' && { backgroundColor: colors.surfaceAlt },
+            { opacity: pressed ? 0.8 : 1 },
+          ]}
+        >
+          <Text style={styles.bigMicText}>
+            {stage === 'recording' ? '■  Parar e comparar' : stage === 'compared' ? '●  Gravar de novo' : `●  ${label}`}
+          </Text>
+        </Pressable>
+      )}
+      {(stage === 'comparing' || stage === 'compared') && (
+        <View style={{ gap: spacing.sm }}>
+          <Text style={styles.nowPlaying}>
+            {now === 'attempt'
+              ? '▶ Sua tentativa agora…'
+              : now === 'reference'
+                ? savedVoice
+                  ? '▶ Sua gravação original…'
+                  : '▶ Voz nativa…'
+                : 'Compare as duas versões:'}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <IconButton icon="refresh" label="Tentativa" disabled={!attempt} onPress={() => attempt && playFile(attempt)} />
+            <IconButton icon="person" label="Original" disabled={!savedVoice} onPress={() => savedVoice && playFile(savedVoice)} />
+            <IconButton icon="volume-high" label="Nativo" onPress={() => speak(phrase.english)} />
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Lesson steps (the course path). Each level has its own exercise.
+// ---------------------------------------------------------------------------
+
+/** Shows the phrase as the level allows, with audio and "record my voice". Calls onReady after the first listen. */
+export function PresentStep({
+  phrase,
+  level,
+  onReady,
+  onRecorded,
+}: {
+  phrase: Phrase;
+  level: number;
+  onReady: () => void;
+  /** Saves a new recording of the user's voice for this phrase. */
+  onRecorded: (tempUri: string) => void;
+}) {
+  const vis = visibleParts(level);
+  const [revealed, setRevealed] = useState(false);
+  const recorder = useVoiceRecorder();
+  const show = revealed ? { english: true, phonetic: true, portuguese: true } : vis;
+  const hidesSomething = !vis.english || !vis.phonetic || !vis.portuguese;
+
+  // Play the native voice right away, like Duolingo does for new items.
+  useEffect(() => {
+    speak(phrase.english).then(onReady);
+    return () => {
+      stopAll();
+    };
+    // Only on mount: the step is keyed per phrase.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const toggleRecord = async () => {
+    if (recorder.isRecording) {
+      const uri = await recorder.stop();
+      if (uri) onRecorded(uri);
+    } else {
+      await recorder.start(phrase.id);
+    }
+  };
+
+  return (
+    <View style={styles.body}>
+      <Text style={styles.promptLabel}>Nova frase</Text>
+      <View style={[styles.answer, { paddingVertical: spacing.xl }]}>
+        {show.english ? (
+          <PhraseText
+            size="xl"
+            english={phrase.english}
+            phonetic={show.phonetic ? phrase.phonetic : undefined}
+            portuguese={show.portuguese ? phrase.portuguese : undefined}
+          />
+        ) : (
+          <Text style={[styles.promptText, { textAlign: 'center' }]}>🎧 Só áudio</Text>
+        )}
+        {hidesSomething && (
+          <Text style={[styles.reveal, { textAlign: 'center' }]} onPress={() => setRevealed((r) => !r)}>
+            {revealed ? 'Ocultar' : 'Revelar'}
+          </Text>
+        )}
+      </View>
+      <ListenRow phrase={phrase} onPlayed={onReady} />
+      <Pressable
+        onPress={toggleRecord}
+        style={({ pressed }) => [
+          styles.bigMic,
+          { backgroundColor: recorder.isRecording ? colors.danger : colors.surfaceAlt, opacity: pressed ? 0.8 : 1 },
+        ]}
+      >
+        <Text style={styles.bigMicText}>
+          {recorder.isRecording ? '■  Parar e salvar' : resolveAudio(phrase.audioUri) ? '●  Regravar minha voz' : '●  Gravar minha voz'}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function shuffleOnce<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** Level 2: English + phonetic are shown; pick the right meaning among 4. */
+export function MeaningExercise({ phrase, all, onAnswered }: ExerciseProps) {
+  const [options] = useState(() => {
+    const others = [...new Set(all.filter((p) => p.id !== phrase.id).map((p) => p.portuguese))].filter(
+      (pt) => pt !== phrase.portuguese,
+    );
+    return shuffleOnce([phrase.portuguese, ...shuffleOnce(others).slice(0, 3)]);
+  });
+  const [chosen, setChosen] = useState<string | null>(null);
+
+  const choose = (opt: string) => {
+    if (chosen) return;
+    setChosen(opt);
+    onAnswered(opt === phrase.portuguese);
+  };
+
+  return (
+    <View style={styles.body}>
+      <Text style={styles.promptLabel}>O que significa?</Text>
+      <View style={styles.answer}>
+        <PhraseText english={phrase.english} phonetic={phrase.phonetic} />
+      </View>
+      <ListenRow phrase={phrase} />
+      <View style={{ gap: spacing.sm }}>
+        {options.map((opt) => {
+          const isAnswer = opt === phrase.portuguese;
+          const bg = !chosen ? colors.surfaceAlt : isAnswer ? colors.successDim : opt === chosen ? colors.dangerDim : colors.surfaceAlt;
+          const border = !chosen ? colors.border : isAnswer ? colors.success : opt === chosen ? colors.danger : colors.border;
+          return (
+            <Pressable key={opt} onPress={() => choose(opt)} style={[styles.optionRow, { backgroundColor: bg, borderColor: border }]}>
+              <Text style={styles.optionRowText}>{opt}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {chosen && <Verdict correct={chosen === phrase.portuguese} text={chosen === phrase.portuguese ? 'Isso mesmo!' : 'Não foi dessa vez.'} />}
+    </View>
+  );
+}
+
+/** Level 3: only the English text. Say it, compare with the reference, then self-assess. */
+export function SpeakExercise({ phrase, onAnswered }: ExerciseProps) {
+  const rc = useRecordCompare(phrase);
+  const [grade, setGrade] = useState<boolean | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const compared = rc.stage === 'comparing' || rc.stage === 'compared';
+
+  const answer = (correct: boolean) => {
+    if (grade !== null) return;
+    setGrade(correct);
+    onAnswered(correct);
+  };
+
+  return (
+    <View style={styles.body}>
+      <Text style={styles.promptLabel}>Leia em voz alta</Text>
+      <View style={styles.answer}>
+        <PhraseText english={phrase.english} portuguese={revealed ? phrase.portuguese : undefined} phonetic={revealed ? phrase.phonetic : undefined} />
+        {!revealed && (
+          <Text style={styles.reveal} onPress={() => setRevealed(true)}>
+            Revelar fonética e tradução
+          </Text>
+        )}
+      </View>
+      <RecordCompare phrase={phrase} rc={rc} label="Gravar e comparar" />
+      {grade === null && compared && (
+        <View style={{ gap: spacing.sm }}>
+          <Text style={styles.promptLabel}>Sua pronúncia ficou parecida?</Text>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Button label="Ainda não" variant="danger" style={{ flex: 1 }} onPress={() => answer(false)} />
+            <Button label="Sim" style={{ flex: 1 }} onPress={() => answer(true)} />
+          </View>
+        </View>
+      )}
+      {grade === null && !compared && rc.stage !== 'recording' && (
+        <Text style={[styles.reveal, { textAlign: 'center' }]} onPress={() => answer(true)}>
+          Não posso falar agora
+        </Text>
+      )}
+      {grade !== null && <Verdict correct={grade} text={grade ? 'Boa pronúncia!' : 'Ela volta no fim da lição.'} />}
+    </View>
+  );
+}
+
+/** Level 4: no text at all. Listen and type the exact sentence. */
+export function DictationExercise({ phrase, onAnswered }: ExerciseProps) {
+  const [result, setResult] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    speak(phrase.english);
+    return () => {
+      stopAll();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <View style={styles.body}>
+      <Prompt label="Ouça e escreva em inglês" text="🎧" />
+      <ListenRow phrase={phrase} />
+      <DictationBox
+        phrase={phrase}
+        onResult={(correct) => {
+          if (result !== null) return;
+          setResult(correct);
+          onAnswered(correct);
+        }}
+      />
+      {result !== null && <Text style={styles.goal}>{phrase.portuguese}</Text>}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Free mode 1. Escrita exata (active recall)
+// ---------------------------------------------------------------------------
+
+export function WriteExercise({ phrase, onAnswered }: ExerciseProps) {
+  const [answered, setAnswered] = useState(false);
+  return (
+    <View style={styles.body}>
+      <Prompt label="Escreva em inglês" text={phrase.portuguese} />
+      <ListenRow phrase={phrase} showMine={false} />
+      <DictationBox
+        phrase={phrase}
+        onResult={(correct) => {
+          if (answered) return;
+          setAnswered(true);
+          onAnswered(correct);
+        }}
+      />
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Free mode 2. Completar a lacuna
 // ---------------------------------------------------------------------------
 
 const FALLBACK_WORDS = ['the', 'have', 'every', 'with', 'about', 'would', 'there', 'make', 'going', 'some', 'time', 'work'];
@@ -209,8 +580,7 @@ export function BlankExercise({ phrase, all, onAnswered }: ExerciseProps) {
         {quiz.words.map((w, i) =>
           i === quiz.blankIndex ? (
             <Text key={i} style={[styles.blank, chosen && { color: chosen === quiz.answer ? colors.success : colors.danger }]}>
-              {chosen ? w : '_____'}
-              {' '}
+              {chosen ? w : '_____'}{' '}
             </Text>
           ) : (
             <Text key={i}>{w} </Text>
@@ -235,116 +605,38 @@ export function BlankExercise({ phrase, all, onAnswered }: ExerciseProps) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Treino de fala (shadowing)
+// Free mode 3. Treino de fala (shadowing)
 // ---------------------------------------------------------------------------
 
-type ShadowStage = 'ready' | 'recording' | 'comparing' | 'grade' | 'done';
-
 export function ShadowExercise({ phrase, onAnswered }: ExerciseProps) {
-  const recorder = useVoiceRecorder();
-  const [stage, setStage] = useState<ShadowStage>('ready');
-  const [attempt, setAttempt] = useState<string | null>(null);
-  const [now, setNow] = useState<'attempt' | 'reference' | null>(null);
+  const rc = useRecordCompare(phrase);
   const [grade, setGrade] = useState<boolean | null>(null);
-  const attemptRef = useRef<string | null>(null);
-  const savedVoice = resolveAudio(phrase.audioUri);
+  const revealed = rc.stage === 'comparing' || rc.stage === 'compared';
 
-  // Throw the practice take away when leaving the question.
-  useEffect(
-    () => () => {
-      stopAll();
-      if (attemptRef.current) {
-        try {
-          new File(attemptRef.current).delete();
-        } catch {
-          // Temporary file; the OS cleans the cache anyway.
-        }
-      }
-    },
-    [],
-  );
-
-  const compare = async (uri: string | null) => {
-    setStage('comparing');
-    if (uri) {
-      setNow('attempt');
-      await playFile(uri);
-    }
-    setNow('reference');
-    if (savedVoice) await playFile(savedVoice);
-    else await speak(phrase.english);
-    setNow(null);
-    setStage((s) => (s === 'comparing' ? 'grade' : s));
-  };
-
-  const toggleRecord = async () => {
-    if (stage === 'recording') {
-      const uri = await recorder.stop();
-      attemptRef.current = uri;
-      setAttempt(uri);
-      compare(uri);
-    } else {
-      const ok = await recorder.start(phrase.id);
-      if (ok) setStage('recording');
-    }
-  };
-
-  const grade_ = (correct: boolean) => {
+  const answer = (correct: boolean) => {
     setGrade(correct);
-    setStage('done');
     onAnswered(correct);
   };
-
-  const revealed = stage === 'comparing' || stage === 'grade' || stage === 'done';
 
   return (
     <View style={styles.body}>
       <Prompt label="Diga em inglês, em voz alta" text={phrase.portuguese} />
-
-      {stage !== 'comparing' && stage !== 'done' && (
-        <Pressable
-          onPress={toggleRecord}
-          style={({ pressed }) => [
-            styles.bigMic,
-            stage === 'recording' && { backgroundColor: colors.danger },
-            { opacity: pressed ? 0.8 : 1 },
-          ]}
-        >
-          <Text style={styles.bigMicText}>{stage === 'recording' ? '■  Parar e comparar' : '●  Gravar minha tentativa'}</Text>
-        </Pressable>
-      )}
-
+      <RecordCompare phrase={phrase} rc={rc} />
       {revealed && (
         <View style={styles.answer}>
           <PhraseText english={phrase.english} phonetic={phrase.phonetic} />
-          <Text style={styles.nowPlaying}>
-            {now === 'attempt'
-              ? '▶ Sua tentativa agora…'
-              : now === 'reference'
-                ? savedVoice
-                  ? '▶ Sua gravação original…'
-                  : '▶ Voz nativa…'
-                : ' '}
-          </Text>
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <IconButton icon="refresh" label="Tentativa" disabled={!attempt} onPress={() => attempt && playFile(attempt)} />
-            <IconButton icon="person" label="Original" disabled={!savedVoice} onPress={() => savedVoice && playFile(savedVoice)} />
-            <IconButton icon="volume-high" label="Nativo" onPress={() => speak(phrase.english)} />
-          </View>
         </View>
       )}
-
-      {stage === 'grade' || stage === 'comparing' ? (
+      {revealed && grade === null && (
         <View style={{ gap: spacing.sm }}>
           <Text style={styles.promptLabel}>Como foi?</Text>
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Button label="Errei" variant="danger" style={{ flex: 1 }} onPress={() => grade_(false)} />
-            <Button label="Acertei" style={{ flex: 1 }} onPress={() => grade_(true)} />
+            <Button label="Errei" variant="danger" style={{ flex: 1 }} onPress={() => answer(false)} />
+            <Button label="Acertei" style={{ flex: 1 }} onPress={() => answer(true)} />
           </View>
         </View>
-      ) : null}
-
-      {stage === 'done' && grade !== null && <Verdict correct={grade} text={grade ? 'Boa! Continue assim.' : 'Vamos rever essa mais vezes.'} />}
+      )}
+      {grade !== null && <Verdict correct={grade} text={grade ? 'Boa! Continue assim.' : 'Vamos rever essa mais vezes.'} />}
     </View>
   );
 }
@@ -354,6 +646,9 @@ const styles = StyleSheet.create({
   prompt: { gap: spacing.xs },
   promptLabel: { color: colors.textMuted, fontSize: 12, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
   promptText: { color: colors.text, fontSize: 24, fontWeight: '800', lineHeight: 32 },
+  levelName: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  goal: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
+  reveal: { color: colors.primary, fontWeight: '700', fontSize: 14 },
   diff: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -384,7 +679,9 @@ const styles = StyleSheet.create({
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   option: { flexGrow: 1, minWidth: '45%', paddingVertical: 14, borderRadius: radius.md, borderWidth: 1, alignItems: 'center' },
   optionText: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  bigMic: { backgroundColor: colors.primary, borderRadius: radius.lg, paddingVertical: 22, alignItems: 'center' },
+  optionRow: { paddingVertical: 14, paddingHorizontal: spacing.lg, borderRadius: radius.md, borderWidth: 1 },
+  optionRowText: { color: colors.text, fontSize: 16, fontWeight: '600' },
+  bigMic: { backgroundColor: colors.primary, borderRadius: radius.lg, paddingVertical: 20, alignItems: 'center' },
   bigMicText: { color: '#fff', fontSize: 17, fontWeight: '800' },
   nowPlaying: { color: colors.primary, fontSize: 13, fontWeight: '700' },
 });

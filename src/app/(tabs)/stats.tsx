@@ -3,39 +3,42 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Card, SectionLabel, type IconName } from '@/components/ui';
+import { Button, Card, levelColor, SectionLabel, type IconName } from '@/components/ui';
 import { resolveAudio } from '@/lib/audio';
 import { exportBackup } from '@/lib/backup';
 import { computeStreaks, localDay } from '@/lib/db';
 import { usePhrases } from '@/lib/PhrasesContext';
 import { colors, radius, spacing } from '@/lib/theme';
-import { LEARNED_THRESHOLD } from '@/lib/types';
+import { LEVELS, MAX_LEVEL } from '@/lib/types';
 
 export default function StatsScreen() {
-  const { phrases, categories, practiceDays } = usePhrases();
+  const { phrases, practiceDays, progress, lessons, xp } = usePhrases();
   const [exporting, setExporting] = useState(false);
 
   const stats = useMemo(() => {
-    const learned = phrases.filter((p) => p.masteryLevel >= LEARNED_THRESHOLD).length;
     const audios = phrases.filter((p) => resolveAudio(p.audioUri)).length;
     const { current, best } = computeStreaks(practiceDays);
-    const byCategory = categories.map((c) => {
-      const list = phrases.filter((p) => p.category === c);
-      return { name: c, total: list.length, learned: list.filter((p) => p.masteryLevel >= LEARNED_THRESHOLD).length };
-    });
-    return { learned, audios, current, best, byCategory, practicedToday: practiceDays.includes(localDay()) };
-  }, [phrases, categories, practiceDays]);
+    const byLevel = Array.from({ length: MAX_LEVEL }, (_, i) => i + 1).map((level) => ({
+      level,
+      done: progress.days.filter((d) => progress.isDone({ level, day: d })).length,
+    }));
+    const studiedPhrases = progress.practicedDays.reduce((n, d) => n + (progress.phrasesByDay.get(d)?.length ?? 0), 0);
+    return { audios, current, best, byLevel, studiedPhrases, practicedToday: practiceDays.includes(localDay()) };
+  }, [phrases, practiceDays, progress]);
 
   const onExport = async () => {
     setExporting(true);
     try {
-      await exportBackup(phrases, practiceDays);
+      await exportBackup(phrases, practiceDays, lessons, xp);
     } catch (e) {
       Alert.alert('Não foi possível exportar', (e as Error).message);
     } finally {
       setExporting(false);
     }
   };
+
+  const totalDays = progress.days.length;
+  const { current } = progress;
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -51,44 +54,54 @@ export default function StatsScreen() {
         </View>
       </Card>
 
-      <View style={styles.grid}>
-        <Stat icon="chatbubbles" label="Frases salvas" value={phrases.length} />
-        <Stat icon="school" label="Aprendidas" value={stats.learned} color={colors.success} />
-        <Stat icon="mic" label="Áudios gravados" value={stats.audios} color={colors.danger} />
-        <Stat icon="calendar" label="Dias praticados" value={practiceDays.length} color={colors.accent} />
-      </View>
-      <Text style={styles.note}>
-        Uma frase conta como aprendida a partir do nível {LEARNED_THRESHOLD} de 5 de domínio. Cada acerto nos exercícios sobe um nível
-        e cada erro desce um.
-      </Text>
-
-      {stats.byCategory.length > 0 && (
-        <View>
-          <SectionLabel>Por bloco</SectionLabel>
-          <Card style={{ gap: spacing.md }}>
-            {stats.byCategory.map((c) => (
-              <View key={c.name} style={{ gap: 6 }}>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.catName}>{c.name}</Text>
-                  <Text style={styles.muted}>
-                    {c.learned}/{c.total}
-                  </Text>
-                </View>
-                <View style={styles.track}>
-                  <View style={[styles.fill, { width: `${c.total ? (c.learned / c.total) * 100 : 0}%` }]} />
-                </View>
-              </View>
-            ))}
-          </Card>
+      <Card style={{ gap: spacing.sm }}>
+        <SectionLabel>Onde você está</SectionLabel>
+        <Text style={styles.where}>
+          {current ? `Nível ${current.level} · Dia ${current.day}` : '🏆 Curso concluído'}
+        </Text>
+        {current && <Text style={styles.muted}>{LEVELS[current.level].name}</Text>}
+        <View style={styles.track}>
+          <View style={[styles.fill, { width: `${progress.stages.length ? (progress.doneCount / progress.stages.length) * 100 : 0}%` }]} />
         </View>
-      )}
+        <Text style={styles.muted}>
+          {progress.doneCount} de {progress.stages.length} lições concluídas
+        </Text>
+      </Card>
+
+      <View style={styles.grid}>
+        <Stat icon="flash" label="XP total" value={xp} color={colors.accent} />
+        <Stat icon="chatbubbles" label="Frases estudadas" value={stats.studiedPhrases} color={colors.primary} />
+        <Stat icon="mic" label="Áudios gravados" value={stats.audios} color={colors.danger} />
+        <Stat icon="calendar" label="Dias praticados" value={practiceDays.length} color={colors.success} />
+      </View>
+
+      <View>
+        <SectionLabel>Progresso por nível</SectionLabel>
+        <Card style={{ gap: spacing.md }}>
+          {stats.byLevel.map(({ level, done }) => (
+            <View key={level} style={{ gap: 6 }}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.catName}>
+                  Nível {level} · {LEVELS[level].name}
+                </Text>
+                <Text style={styles.muted}>
+                  {done}/{totalDays} dias
+                </Text>
+              </View>
+              <View style={styles.track}>
+                <View style={[styles.fill, { backgroundColor: levelColor(level), width: `${totalDays ? (done / totalDays) * 100 : 0}%` }]} />
+              </View>
+            </View>
+          ))}
+        </Card>
+      </View>
 
       <View style={{ gap: spacing.sm }}>
         <SectionLabel>Backup</SectionLabel>
         <Button label={exporting ? 'Exportando…' : 'Exportar backup (JSON)'} icon="share-outline" onPress={onExport} disabled={exporting || phrases.length === 0} />
         <Button label="Restaurar / importar JSON" icon="cloud-download-outline" variant="secondary" onPress={() => router.push('/import')} />
         <Text style={styles.note}>
-          O backup contém os textos, categorias, níveis de domínio e dias praticados. As gravações de voz ficam apenas neste aparelho.
+          O backup contém os textos, o progresso da trilha, o XP e os dias praticados. As gravações de voz ficam apenas neste aparelho.
         </Text>
       </View>
     </ScrollView>
@@ -109,13 +122,14 @@ const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 48 },
   streak: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   streakNumber: { color: colors.text, fontSize: 22, fontWeight: '900' },
+  where: { color: colors.text, fontSize: 24, fontWeight: '900' },
   muted: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   stat: { flexBasis: '47%', flexGrow: 1, gap: 4 },
   statValue: { color: colors.text, fontSize: 30, fontWeight: '900' },
   note: { color: colors.textFaint, fontSize: 12, lineHeight: 17 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
-  catName: { color: colors.text, fontWeight: '700' },
+  catName: { color: colors.text, fontWeight: '700', flexShrink: 1 },
   track: { height: 8, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, overflow: 'hidden' },
   fill: { height: 8, backgroundColor: colors.success },
 });

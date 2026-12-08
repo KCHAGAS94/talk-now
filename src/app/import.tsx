@@ -10,7 +10,7 @@ import { colors, inputStyle, spacing } from '@/lib/theme';
 import { DEFAULT_CATEGORY } from '@/lib/types';
 
 export default function ImportScreen() {
-  const { addPhrases } = usePhrases();
+  const { addPhrases, completeLessons, xp } = usePhrases();
   const [text, setText] = useState('');
   const [category, setCategory] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -32,10 +32,13 @@ export default function ImportScreen() {
     setBusy(true);
     try {
       if (parsed.practiceDays.length) await addPracticeDays(parsed.practiceDays);
-      const { added, skipped } = await addPhrases(parsed.items); // also reloads practice days
+      // Restoring a backup: keep the higher XP and add the finished lessons.
+      if (parsed.lessons.length || parsed.xp > xp) await completeLessons(parsed.lessons, Math.max(0, parsed.xp - xp));
+      const { added, skipped } = await addPhrases(parsed.items); // also reloads practice days and lessons
       const notes = [
         `${added} frase(s) adicionada(s).`,
         skipped ? `${skipped} ignorada(s) por já existirem.` : '',
+        parsed.lessons.length ? `${parsed.lessons.length} lição(ões) da trilha restaurada(s).` : '',
         parsed.invalid ? `${parsed.invalid} item(ns) sem "english"/"portuguese".` : '',
       ].filter(Boolean);
       Alert.alert('Importação concluída', notes.join('\n'), [{ text: 'OK', onPress: () => router.back() }]);

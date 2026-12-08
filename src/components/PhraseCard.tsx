@@ -1,17 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, spacing } from '@/lib/theme';
-import type { Phrase } from '@/lib/types';
+import { visibleParts, type Phrase } from '@/lib/types';
 
 import { PhraseText } from './PhraseText';
-import { IconButton, MasteryDots } from './ui';
+import { IconButton } from './ui';
 
 export type PlayingKind = 'mine' | 'tts' | 'slow';
 
 type Props = {
   phrase: Phrase;
+  /** Course level the card is shown at: hides phonetic / translation / text accordingly. */
+  displayLevel?: number;
   hasAudio: boolean;
   recording: boolean;
   playing: PlayingKind | null;
@@ -20,11 +22,13 @@ type Props = {
   onRecordHoldEnd: () => void;
   onPlayMine: (p: Phrase) => void;
   onSpeak: (p: Phrase, slow: boolean) => void;
-  onEdit: (p: Phrase) => void;
+  onEdit?: (p: Phrase) => void;
+  showCategory?: boolean;
 };
 
 function PhraseCardBase({
   phrase,
+  displayLevel = 1,
   hasAudio,
   recording,
   playing,
@@ -34,22 +38,46 @@ function PhraseCardBase({
   onPlayMine,
   onSpeak,
   onEdit,
+  showCategory = true,
 }: Props) {
+  const [revealed, setRevealed] = useState(false);
+  const vis = visibleParts(displayLevel);
+  const show = revealed ? { english: true, phonetic: true, portuguese: true } : vis;
+  const hidesSomething = !vis.english || !vis.phonetic || !vis.portuguese;
+
   return (
     <View style={[styles.card, recording && { borderColor: colors.danger }]}>
-      <View style={styles.header}>
-        <Text style={styles.category}>{phrase.category}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <MasteryDots level={phrase.masteryLevel} />
-          <Pressable onPress={() => onEdit(phrase)} hitSlop={12} accessibilityLabel="Editar frase">
-            <Ionicons name="ellipsis-horizontal" size={20} color={colors.textMuted} />
-          </Pressable>
+      {(showCategory || onEdit) && (
+        <View style={styles.header}>
+          <Text style={styles.category}>{showCategory ? phrase.category : ''}</Text>
+          {onEdit && (
+            <Pressable onPress={() => onEdit(phrase)} hitSlop={12} accessibilityLabel="Editar frase">
+              <Ionicons name="ellipsis-horizontal" size={20} color={colors.textMuted} />
+            </Pressable>
+          )}
         </View>
-      </View>
+      )}
 
-      <Pressable onLongPress={() => onEdit(phrase)}>
-        <PhraseText english={phrase.english} phonetic={phrase.phonetic} portuguese={phrase.portuguese} />
+      <Pressable onLongPress={onEdit ? () => onEdit(phrase) : undefined}>
+        {show.english ? (
+          <PhraseText
+            english={phrase.english}
+            phonetic={show.phonetic ? phrase.phonetic : undefined}
+            portuguese={show.portuguese ? phrase.portuguese : undefined}
+          />
+        ) : (
+          <View style={styles.listenOnly}>
+            <Ionicons name="headset" size={22} color={colors.danger} />
+            <Text style={styles.listenOnlyText}>Só áudio: ouça a frase</Text>
+          </View>
+        )}
       </Pressable>
+
+      {hidesSomething && (
+        <Text style={styles.reveal} onPress={() => setRevealed((r) => !r)}>
+          {revealed ? 'Ocultar' : 'Revelar'}
+        </Text>
+      )}
 
       <View style={styles.actions}>
         <IconButton
@@ -105,5 +133,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     textTransform: 'uppercase',
   },
+  reveal: { color: colors.primary, fontWeight: '700', fontSize: 14, alignSelf: 'flex-start' },
+  listenOnly: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
+  listenOnlyText: { color: colors.textMuted, fontSize: 16, fontWeight: '600' },
   actions: { flexDirection: 'row', gap: spacing.sm },
 });

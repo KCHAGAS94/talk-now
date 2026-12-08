@@ -153,22 +153,8 @@ export function EmptyState({ icon, title, text, children }: { icon: IconName; ti
   );
 }
 
-export function MasteryDots({ level, max = 5 }: { level: number; max?: number }) {
-  return (
-    <View style={{ flexDirection: 'row', gap: 3 }} accessibilityLabel={`Domínio ${level} de ${max}`}>
-      {Array.from({ length: max }, (_, i) => (
-        <View
-          key={i}
-          style={{
-            width: 7,
-            height: 7,
-            borderRadius: 4,
-            backgroundColor: i < level ? (level >= 3 ? colors.success : colors.warning) : colors.border,
-          }}
-        />
-      ))}
-    </View>
-  );
+export function levelColor(level: number): string {
+  return [colors.textMuted, colors.primary, colors.accent, colors.warning, colors.danger, colors.success][level] ?? colors.textMuted;
 }
 
 const styles = StyleSheet.create({

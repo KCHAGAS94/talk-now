@@ -1,15 +1,21 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import initialVocabulary from '../data/initialVocabulary.json';
 import { deleteAudio, saveRecording } from './audio';
+import { computeProgress, type CourseProgress, type Stage } from './course';
 import * as db from './db';
-import { SAMPLE_PHRASES } from './samples';
 import type { NewPhrase, Phrase } from './types';
+
+const SEED_KEY = 'seededInitialVocabularyV1';
 
 type Ctx = {
   ready: boolean;
   phrases: Phrase[];
   categories: string[];
   practiceDays: string[];
+  lessons: Stage[];
+  xp: number;
+  progress: CourseProgress;
   reload: () => Promise<void>;
   addPhrases: (items: NewPhrase[]) => Promise<{ added: number; skipped: number }>;
   updatePhrase: (id: string, p: NewPhrase) => Promise<void>;
@@ -17,6 +23,9 @@ type Ctx = {
   attachRecording: (id: string, tempUri: string) => Promise<void>;
   changeMastery: (id: string, delta: number) => Promise<void>;
   markPracticed: () => Promise<void>;
+  /** Marks lessons as done (idempotent) and adds XP. */
+  completeLessons: (stages: Stage[], xp?: number) => Promise<void>;
+  addXp: (amount: number) => Promise<void>;
 };
 
 const PhrasesContext = createContext<Ctx | null>(null);
@@ -25,21 +34,24 @@ export function PhrasesProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [phrases, setPhrases] = useState<Phrase[]>([]);
   const [practiceDays, setPracticeDays] = useState<string[]>([]);
+  const [lessons, setLessons] = useState<Stage[]>([]);
+  const [xp, setXp] = useState(0);
 
   const reload = useCallback(async () => {
-    const [p, d] = await Promise.all([db.getAllPhrases(), db.getPracticeDays()]);
+    const [p, d, l, x] = await Promise.all([db.getAllPhrases(), db.getPracticeDays(), db.getCompletedLessons(), db.getXp()]);
     setPhrases(p);
     setPracticeDays(d);
+    setLessons(l);
+    setXp(x);
   }, []);
 
   useEffect(() => {
     (async () => {
       try {
-        // Seed a few example phrases on the very first launch only.
-        if ((await db.getMeta('seeded')) !== '1') {
-          const existing = await db.getAllPhrases();
-          if (existing.length === 0) await db.insertPhrases(SAMPLE_PHRASES);
-          await db.setMeta('seeded', '1');
+        // Load the 30-day course once (new installs and upgrades alike).
+        if ((await db.getMeta(SEED_KEY)) !== '1') {
+          await db.seedVocabulary(initialVocabulary as NewPhrase[]);
+          await db.setMeta(SEED_KEY, '1');
         }
         await reload();
       } catch (e) {
@@ -101,10 +113,22 @@ export function PhrasesProvider({ children }: { children: ReactNode }) {
     setPracticeDays(await db.getPracticeDays());
   }, []);
 
+  const completeLessons = useCallback(async (stages: Stage[], gained = 0) => {
+    await db.completeLessons(stages);
+    if (gained) setXp(await db.addXp(gained));
+    setLessons(await db.getCompletedLessons());
+  }, []);
+
+  const addXp = useCallback(async (amount: number) => {
+    setXp(await db.addXp(amount));
+  }, []);
+
   const categories = useMemo(
     () => [...new Set(phrases.map((p) => p.category))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })),
     [phrases],
   );
+
+  const progress = useMemo(() => computeProgress(phrases, lessons), [phrases, lessons]);
 
   const value = useMemo<Ctx>(
     () => ({
@@ -112,6 +136,9 @@ export function PhrasesProvider({ children }: { children: ReactNode }) {
       phrases,
       categories,
       practiceDays,
+      lessons,
+      xp,
+      progress,
       reload,
       addPhrases,
       updatePhrase,
@@ -119,8 +146,27 @@ export function PhrasesProvider({ children }: { children: ReactNode }) {
       attachRecording,
       changeMastery,
       markPracticed,
+      completeLessons,
+      addXp,
     }),
-    [ready, phrases, categories, practiceDays, reload, addPhrases, updatePhrase, deletePhrase, attachRecording, changeMastery, markPracticed],
+    [
+      ready,
+      phrases,
+      categories,
+      practiceDays,
+      lessons,
+      xp,
+      progress,
+      reload,
+      addPhrases,
+      updatePhrase,
+      deletePhrase,
+      attachRecording,
+      changeMastery,
+      markPracticed,
+      completeLessons,
+      addXp,
+    ],
   );
 
   return <PhrasesContext.Provider value={value}>{children}</PhrasesContext.Provider>;
