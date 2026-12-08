@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DayNotes } from '@/components/DayNotes';
@@ -18,7 +18,6 @@ export default function DayScreen() {
   const { progress } = usePhrases();
   const { cardProps } = usePhraseCardAudio();
   const insets = useSafeAreaInsets();
-  const scrollRef = useRef<ScrollViewInstance>(null);
   const keyboardOpen = useKeyboardOpen();
 
   const stage = { level, day };
@@ -36,7 +35,7 @@ export default function DayScreen() {
       ) : (
         // "padding" on Android too: with edge-to-edge the window no longer resizes for the keyboard.
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-          <ScrollView ref={scrollRef} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
             <Card style={{ gap: spacing.xs, borderColor: c }}>
               <Text style={[styles.levelName, { color: c }]}>
                 {info.short} · {info.name}
@@ -47,15 +46,12 @@ export default function DayScreen() {
               </Text>
             </Card>
 
+            {/* Near the top so the keyboard never covers it. */}
+            <DayNotes level={level} day={day} />
+
             {phrases.map((p) => (
               <PhraseCard key={p.id} {...cardProps(p)} displayLevel={level} showCategory={false} />
             ))}
-
-            <DayNotes
-              level={level}
-              day={day}
-              onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300)}
-            />
           </ScrollView>
 
           {/* Hidden while typing notes so the keyboard leaves room for the text.
