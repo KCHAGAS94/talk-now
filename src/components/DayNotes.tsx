@@ -70,6 +70,8 @@ export function DayNotes({ level, day, onFocus }: { level: number; day: number; 
         onFocus={onFocus}
         editable={loaded}
         multiline
+        // Fixed height + internal scroll: the box never grows under the keyboard.
+        scrollEnabled
         placeholder="Anote o que aprendeu hoje: palavras novas, dúvidas, dicas de pronúncia…"
         placeholderTextColor={colors.textFaint}
         style={[inputStyle, styles.input]}
@@ -83,5 +85,5 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: { color: colors.text, fontSize: 16, fontWeight: '800', flex: 1 },
   status: { color: colors.textFaint, fontSize: 12, fontWeight: '600' },
-  input: { minHeight: 120, lineHeight: 22 },
+  input: { height: 150, lineHeight: 22 },
 });
