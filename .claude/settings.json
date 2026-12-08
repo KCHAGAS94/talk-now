@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd /c/dev/webtechpremium-app/mobile && ls -a && cat package.json; ls android android/app 2>/dev/null; ls *.bat *.cmd *.ps1 2>/dev/null; cat eas.json 2>/dev/null; cat .gitignore 2>/dev/null; grep -ril \"assembleRelease\" --include=*.md --include=*.bat --include=*.json --include=*.ps1 . 2>/dev/null | grep -v node_modules | head)",
+      "Read(//c/dev/webtechpremium-app/mobile/**)",
+      "Bash(grep -v \"^$\")",
+      "PowerShell(cmd /c \"c:\\\\dev\\\\talk-now\\\\build-apk.bat > C:\\\\Users\\\\almox\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\s\\\\899236680171\\\\scratchpad\\\\build.log 2>&1\"; \"EXIT=$LASTEXITCODE\")",
+      "Bash(powershell -c '\\(Get-CimInstance Win32_OperatingSystem | % { '\\\\''{0:N1} GB livre de {1:N1}'\\\\'' -f \\($_.FreePhysicalMemory/1MB\\), \\($_.TotalVisibleMemorySize/1MB\\) }\\)')",
+      "PowerShell(\\(Get-ItemProperty 'HKLM:\\\\SYSTEM\\\\CurrentControlSet\\\\Control\\\\FileSystem'\\).LongPathsEnabled; Get-ChildItem C:\\\\Android\\\\cmake -Name; Get-ChildItem C:\\\\Android\\\\cmake -Directory | % { & \"$\\($_.FullName\\)\\\\bin\\\\ninja.exe\" --version })",
+      "Bash(npm ls *)",
+      "Read(//c/Android/cmdline-tools/**)",
+      "Bash(cmd //c \"C:\\\\\\\\Android\\\\\\\\cmdline-tools\\\\\\\\latest\\\\\\\\bin\\\\\\\\sdkmanager.bat --list\")",
+      "PowerShell(echo y | & C:\\\\Android\\\\cmdline-tools\\\\latest\\\\bin\\\\sdkmanager.bat \"cmake;3.31.6\" | Select-Object -Last 3; & C:\\\\Android\\\\cmake\\\\3.31.6\\\\bin\\\\ninja.exe --version)"
+    ]
+  }
+}
