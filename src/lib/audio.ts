@@ -117,15 +117,20 @@ export const SLOW_RATE = 0.75;
 // (pt-BR), which reads "I" as "i" instead of "ai". So we pick an installed
 // English voice explicitly and pass its identifier.
 
-let englishVoice: string | null = null;
+export type SpeechLang = 'en' | 'pt';
+
+/** Preferred locale for each language. */
+const LOCALE: Record<SpeechLang, string> = { en: 'en-US', pt: 'pt-BR' };
+
+const voiceCache: Partial<Record<SpeechLang, string>> = {};
 let warnedNoEnglishVoice = false;
 
-function voiceScore(v: Speech.Voice): number {
-  const lang = v.language.replace('_', '-').toLowerCase();
+function voiceScore(v: Speech.Voice, lang: SpeechLang): number {
+  const locale = v.language.replace('_', '-').toLowerCase();
   const id = v.identifier.toLowerCase();
   let score = 0;
-  if (lang === 'en-us') score += 100;
-  else if (lang.startsWith('en-')) score += 50;
+  if (locale === LOCALE[lang].toLowerCase()) score += 100;
+  else if (locale.startsWith(`${lang}-`)) score += 50;
   if (id.includes('local')) score += 20; // works offline
   if (id.includes('network')) score -= 40; // Android voices that need internet
   if (id.includes('notinstalled')) score -= 100;
@@ -133,19 +138,20 @@ function voiceScore(v: Speech.Voice): number {
   return score;
 }
 
-async function findEnglishVoice(): Promise<string | null> {
-  if (englishVoice) return englishVoice;
+async function findVoice(lang: SpeechLang): Promise<string | null> {
+  const cached = voiceCache[lang];
+  if (cached) return cached;
   try {
     const voices = await Speech.getAvailableVoicesAsync();
-    const english = voices
-      .filter((v) => v.language.toLowerCase().startsWith('en'))
-      .sort((a, b) => voiceScore(b) - voiceScore(a));
-    // Not cached when empty: Android may list no voices until its engine has started.
-    englishVoice = english[0]?.identifier ?? null;
+    const best = voices
+      .filter((v) => v.language.toLowerCase().startsWith(lang))
+      .sort((a, b) => voiceScore(b, lang) - voiceScore(a, lang))[0];
+    // Not cached when missing: Android may list no voices until its engine has started.
+    if (best) voiceCache[lang] = best.identifier;
+    return best?.identifier ?? null;
   } catch {
-    englishVoice = null;
+    return null;
   }
-  return englishVoice;
 }
 
 function warnNoEnglishVoice() {
@@ -159,11 +165,11 @@ function warnNoEnglishVoice() {
   );
 }
 
-/** Speaks English text with the system TTS and resolves when done or stopped. */
-export async function speak(text: string, rate = NORMAL_RATE): Promise<void> {
+/** Speaks text with the system TTS (English by default) and resolves when done or stopped. */
+export async function speak(text: string, rate = NORMAL_RATE, lang: SpeechLang = 'en'): Promise<void> {
   await stopAll();
-  const voice = await findEnglishVoice();
-  if (!voice) warnNoEnglishVoice();
+  const voice = await findVoice(lang);
+  if (!voice && lang === 'en') warnNoEnglishVoice();
   return new Promise<void>((resolve) => {
     let done = false;
     const finish = () => {
@@ -176,7 +182,7 @@ export async function speak(text: string, rate = NORMAL_RATE): Promise<void> {
     const timer = setTimeout(finish, 4000 + (text.length * 150) / rate);
     cancelCurrent = finish;
     Speech.speak(text, {
-      language: 'en-US',
+      language: LOCALE[lang],
       ...(voice ? { voice } : {}),
       rate,
       onDone: finish,

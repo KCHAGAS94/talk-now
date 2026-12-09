@@ -21,7 +21,12 @@
       "PowerShell(npx expo install expo-build-properties 2>&1)",
       "PowerShell(npx expo install expo-splash-screen 2>&1)",
       "PowerShell(Add-Type -AssemblyName System.Drawing; $b=[System.Drawing.Bitmap]::FromFile\\(\"c:\\\\dev\\\\talk-now\\\\assets\\\\splash-icon.png\"\\); \"corner alpha: \" + $b.GetPixel\\(5,5\\).A + \" / pixel format: \" + $b.PixelFormat; $b.Dispose\\(\\))",
-      "Bash(git mv *)"
+      "Bash(git mv *)",
+      "PowerShell(npx --yes create-expo-module@latest offline-translator --local --name OfflineTranslator --package expo.modules.offlinetranslator --platform android --features AsyncFunction --description \"Offline translation with ML Kit\" 2>&1)",
+      "Bash(xargs sed -n 1,40p)",
+      "PowerShell(cd c:\\\\dev\\\\talk-now; npx expo-modules-autolinking resolve -p android --json 2>$null | ConvertFrom-Json | Select-Object -ExpandProperty modules | Where-Object { $_.packageName -match 'translator|speech' } | Select-Object packageName, sourceDir; npx expo install expo-speech-recognition 2>&1 | Select-Object -Last 3)",
+      "Bash(grep -v \"\\\\.map$\\\\|bundle$\")",
+      "Bash(grep -v \"\\\\.map$\\\\|bundle$\\\\|\\\\.class$\")"
     ]
   }
 }

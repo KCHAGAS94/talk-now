@@ -54,6 +54,14 @@
           "resizeMode": "contain",
           "backgroundColor": "#0B0F17"
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "O MyEnglishLoop usa o microfone para ouvir o que você fala no tradutor e na conversa.",
+          "speechRecognitionPermission": "O MyEnglishLoop transforma a sua fala em texto para traduzir.",
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
+        }
       ]
     ]
   }

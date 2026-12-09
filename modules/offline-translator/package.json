@@ -1,0 +1,7 @@
+{
+  "name": "offline-translator",
+  "version": "1.0.0",
+  "description": "Offline Portuguese/English translation with Google ML Kit (Android)",
+  "main": "index.ts",
+  "private": true
+}

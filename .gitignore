@@ -42,3 +42,7 @@ yarn-error.*
 
 # APKs gerados pelo build-apk.bat
 /apk
+
+# build dos módulos nativos locais
+/modules/*/android/build
+/modules/*/android/.cxx
