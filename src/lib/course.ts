@@ -42,7 +42,8 @@ export type CourseProgress = {
   levelReached: number;
 };
 
-export function computeProgress(phrases: Phrase[], completed: Stage[]): CourseProgress {
+/** `allUnlocked` (admin test mode) opens every stage without marking any as done. */
+export function computeProgress(phrases: Phrase[], completed: Stage[], allUnlocked = false): CourseProgress {
   const phrasesByDay = new Map<number, Phrase[]>();
   const ownPhrases: Phrase[] = [];
   for (const p of phrases) {
@@ -58,7 +59,7 @@ export function computeProgress(phrases: Phrase[], completed: Stage[]): CoursePr
   const done = new Set(completed.map(stageKey));
   const isDone = (s: Stage) => done.has(stageKey(s));
   const current = stages.find((s) => !isDone(s)) ?? null;
-  const isUnlocked = (s: Stage) => isDone(s) || (current !== null && stageKey(current) === stageKey(s));
+  const isUnlocked = (s: Stage) => allUnlocked || isDone(s) || (current !== null && stageKey(current) === stageKey(s));
 
   const practicedDays = days.filter((d) => completed.some((c) => c.day === d));
   const levelReached = completed.reduce((m, c) => Math.max(m, c.level), 0);

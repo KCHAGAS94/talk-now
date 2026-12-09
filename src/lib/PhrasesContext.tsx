@@ -8,6 +8,7 @@ import type { NewPhrase, Phrase } from './types';
 
 const SEED_KEY = 'seededInitialVocabularyV1';
 const LEGACY_KEY = 'movedLegacyCategoriesV1';
+const ADMIN_KEY = 'adminUnlockAll';
 
 type Ctx = {
   ready: boolean;
@@ -27,6 +28,9 @@ type Ctx = {
   /** Marks lessons as done (idempotent) and adds XP. */
   completeLessons: (stages: Stage[], xp?: number) => Promise<void>;
   addXp: (amount: number) => Promise<void>;
+  /** Admin test mode: every course day is open (lessons done and XP are untouched). */
+  adminUnlocked: boolean;
+  setAdminUnlocked: (on: boolean) => Promise<void>;
 };
 
 const PhrasesContext = createContext<Ctx | null>(null);
@@ -37,9 +41,17 @@ export function PhrasesProvider({ children }: { children: ReactNode }) {
   const [practiceDays, setPracticeDays] = useState<string[]>([]);
   const [lessons, setLessons] = useState<Stage[]>([]);
   const [xp, setXp] = useState(0);
+  const [adminUnlocked, setAdminUnlockedState] = useState(false);
 
   const reload = useCallback(async () => {
-    const [p, d, l, x] = await Promise.all([db.getAllPhrases(), db.getPracticeDays(), db.getCompletedLessons(), db.getXp()]);
+    const [p, d, l, x, admin] = await Promise.all([
+      db.getAllPhrases(),
+      db.getPracticeDays(),
+      db.getCompletedLessons(),
+      db.getXp(),
+      db.getMeta(ADMIN_KEY),
+    ]);
+    setAdminUnlockedState(admin === '1');
     setPhrases(p);
     setPracticeDays(d);
     setLessons(l);
@@ -134,7 +146,12 @@ export function PhrasesProvider({ children }: { children: ReactNode }) {
     [phrases],
   );
 
-  const progress = useMemo(() => computeProgress(phrases, lessons), [phrases, lessons]);
+  const setAdminUnlocked = useCallback(async (on: boolean) => {
+    await db.setMeta(ADMIN_KEY, on ? '1' : '0');
+    setAdminUnlockedState(on);
+  }, []);
+
+  const progress = useMemo(() => computeProgress(phrases, lessons, adminUnlocked), [phrases, lessons, adminUnlocked]);
 
   const value = useMemo<Ctx>(
     () => ({
@@ -154,8 +171,12 @@ export function PhrasesProvider({ children }: { children: ReactNode }) {
       markPracticed,
       completeLessons,
       addXp,
+      adminUnlocked,
+      setAdminUnlocked,
     }),
     [
+      adminUnlocked,
+      setAdminUnlocked,
       ready,
       phrases,
       categories,

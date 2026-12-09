@@ -102,7 +102,9 @@ export default function PathScreen() {
                 const s = { level, day };
                 const done = isDone(s);
                 const isCurrent = current !== null && stageKey(current) === stageKey(s);
-                const locked = !done && !isCurrent;
+                const locked = !isUnlocked(s);
+                // Opened only by the admin unlock: not done and not the next lesson.
+                const adminOpen = !locked && !done && !isCurrent;
                 return (
                   <View
                     key={day}
@@ -129,13 +131,14 @@ export default function PathScreen() {
                         done && { backgroundColor: c },
                         isCurrent && { backgroundColor: c, borderWidth: 5, borderColor: c + '66', transform: [{ scale: 1.1 }] },
                         locked && { backgroundColor: colors.surfaceAlt },
+                        adminOpen && { backgroundColor: colors.surfaceAlt, borderWidth: 3, borderColor: c },
                         { opacity: pressed ? 0.75 : 1 },
                       ]}
                     >
                       <Ionicons
-                        name={done ? 'checkmark' : isCurrent ? 'star' : 'lock-closed'}
+                        name={done ? 'checkmark' : isCurrent ? 'star' : adminOpen ? 'lock-open' : 'lock-closed'}
                         size={done || isCurrent ? 32 : 24}
-                        color={locked ? colors.textFaint : '#fff'}
+                        color={locked ? colors.textFaint : adminOpen ? c : '#fff'}
                       />
                     </Pressable>
                     <Text style={[styles.nodeLabel, locked && { color: colors.textFaint }]}>Dia {day}</Text>

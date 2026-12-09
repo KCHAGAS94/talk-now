@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
 
+import { AdminTitle } from '@/components/AdminUnlock';
 import type { IconName } from '@/components/ui';
 import { colors } from '@/lib/theme';
 
@@ -10,6 +11,10 @@ function icon(name: IconName) {
     return <Ionicons name={name} color={color as string} size={size} />;
   }
   return TabIcon;
+}
+
+function adminTitle() {
+  return <AdminTitle title="Meu Vocabulário" />;
 }
 
 export default function TabsLayout() {
@@ -25,7 +30,16 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Meu Vocabulário', tabBarLabel: 'Vocabulário', tabBarIcon: icon('book') }} />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Meu Vocabulário',
+          // Secret tap pattern on the title opens the admin unlock.
+          headerTitle: adminTitle,
+          tabBarLabel: 'Vocabulário',
+          tabBarIcon: icon('book'),
+        }}
+      />
       <Tabs.Screen name="loop" options={{ title: 'Loop de Escuta', tabBarLabel: 'Loop', tabBarIcon: icon('repeat') }} />
       <Tabs.Screen name="practice" options={{ title: 'Prática', tabBarLabel: 'Prática', tabBarIcon: icon('barbell') }} />
       <Tabs.Screen name="my-phrases" options={{ title: 'Minhas frases', tabBarLabel: 'Frases', tabBarIcon: icon('chatbubbles') }} />
