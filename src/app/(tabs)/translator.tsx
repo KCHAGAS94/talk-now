@@ -17,6 +17,7 @@ import {
 import { NativeButton } from '@/components/NativeButton';
 import { Button, Card, EmptyState, IconButton, Segmented } from '@/components/ui';
 import { speak, stopAll } from '@/lib/audio';
+import { GREETING, GREETING_PT, newChatState, reply, type ChatState } from '@/lib/chatPartner';
 import { getNativeSpeed } from '@/lib/nativeSpeed';
 import { usePhrases } from '@/lib/PhrasesContext';
 import { colors, inputStyle, radius, spacing } from '@/lib/theme';
@@ -208,98 +209,178 @@ function TranslateMode() {
 }
 
 // ---------------------------------------------------------------------------
-// Conversa: each person taps their language, speaks, and the app says it in the other language.
+// Conversa: practice speaking English with Loop, who answers in English (text + voice).
 // ---------------------------------------------------------------------------
 
-type Message = { id: number; from: Lang; original: string; translated: string };
+type ChatMsg = { id: number; who: 'bot' | 'me'; text: string; pt?: string; tip?: string };
+
+const firstMessage = (): ChatMsg[] => [{ id: 0, who: 'bot', text: GREETING, pt: GREETING_PT }];
 
 function ConversationMode() {
   const dictation = useDictation();
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [translating, setTranslating] = useState(false);
+  const [messages, setMessages] = useState<ChatMsg[]>(firstMessage);
+  const [showPt, setShowPt] = useState(true);
+  const [hint, setHint] = useState<{ pt: string; en: string } | null>(null);
+  const [helping, setHelping] = useState(false);
+  const chatRef = useRef<ChatState | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const nextId = useRef(1);
 
-  const onHeard = async (from: Lang, original: string) => {
-    setTranslating(true);
-    try {
-      const translated = await translate(original, from, other(from));
-      setMessages((m) => [...m, { id: nextId.current++, from, original, translated }]);
-      await speak(translated, from === 'pt' ? getNativeSpeed() : 1, other(from));
-    } catch (e) {
-      Alert.alert('Não foi possível traduzir', (e as Error).message);
-    } finally {
-      setTranslating(false);
-    }
+  const chat = () => (chatRef.current ??= newChatState());
+
+  const onHeard = async (said: string) => {
+    setHint(null);
+    const bot = reply(said, chat());
+    const meId = nextId.current++;
+    const botId = nextId.current++;
+    setMessages((m) => [
+      ...m,
+      { id: meId, who: 'me', text: said, tip: bot.tip },
+      { id: botId, who: 'bot', text: bot.text },
+    ]);
+    // Translation shows up a moment later; the voice doesn't wait for it.
+    translate(bot.text, 'en', 'pt')
+      .then((pt) => setMessages((m) => m.map((x) => (x.id === botId ? { ...x, pt } : x))))
+      .catch(() => {});
+    await speak(bot.text, bot.slow ? Math.min(0.75, getNativeSpeed()) : getNativeSpeed(), 'en');
   };
 
-  const talk = (lang: Lang) => {
-    if (dictation.listening === lang) dictation.stop();
-    else if (!dictation.listening) dictation.start(lang, (text) => onHeard(lang, text));
+  // "Como se diz?": speak in Portuguese, get the English sentence to repeat.
+  const askHelp = () => {
+    if (dictation.listening === 'pt') return dictation.stop();
+    dictation.start('pt', async (pt) => {
+      setHelping(true);
+      try {
+        const en = await translate(pt, 'pt', 'en');
+        setHint({ pt, en });
+        await speak(en, getNativeSpeed(), 'en');
+      } catch (e) {
+        Alert.alert('Não foi possível traduzir', (e as Error).message);
+      } finally {
+        setHelping(false);
+      }
+    });
   };
+
+  const talk = () => {
+    if (dictation.listening === 'en') dictation.stop();
+    else if (!dictation.listening) dictation.start('en', onHeard);
+  };
+
+  const restart = () => {
+    void stopAll();
+    chatRef.current = newChatState();
+    setHint(null);
+    setMessages(firstMessage());
+  };
+
+  const listening = dictation.listening;
 
   return (
     <View style={{ flex: 1 }}>
+      <View style={styles.chatTools}>
+        <Pressable onPress={() => setShowPt((v) => !v)} hitSlop={8} style={styles.chip}>
+          <Ionicons name={showPt ? 'eye' : 'eye-off'} size={14} color={colors.textMuted} />
+          <Text style={styles.chipText}>Tradução</Text>
+        </Pressable>
+        <Pressable onPress={restart} hitSlop={8} style={styles.chip}>
+          <Ionicons name="refresh" size={14} color={colors.textMuted} />
+          <Text style={styles.chipText}>Nova conversa</Text>
+        </Pressable>
+      </View>
+
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={styles.chat}
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
       >
-        {messages.length === 0 && !dictation.listening && (
-          <Text style={[styles.muted, { textAlign: 'center', marginTop: spacing.xl }]}>
-            Toque no seu idioma e fale. O app traduz e fala em voz alta no outro idioma.
-          </Text>
+        {messages.map((m) =>
+          m.who === 'bot' ? (
+            <View key={m.id} style={[styles.bubble, styles.bubbleLeft]}>
+              <Text style={styles.botName}>🤖 Loop</Text>
+              <Text style={styles.bubbleText} selectable>
+                {m.text}
+              </Text>
+              {showPt && !!m.pt && <Text style={styles.bubblePt}>{m.pt}</Text>}
+              <Pressable
+                onPress={() => speak(m.text, getNativeSpeed(), 'en')}
+                hitSlop={8}
+                style={{ alignSelf: 'flex-end' }}
+                accessibilityLabel="Ouvir de novo"
+              >
+                <Ionicons name="volume-high" size={18} color={colors.textMuted} />
+              </Pressable>
+            </View>
+          ) : (
+            <View key={m.id} style={{ alignSelf: 'flex-end', maxWidth: '85%', gap: 4 }}>
+              <View style={[styles.bubble, styles.bubbleRight, { maxWidth: '100%' }]}>
+                <Text style={styles.bubbleText}>{m.text}</Text>
+              </View>
+              {!!m.tip && <Text style={styles.tip}>💡 {m.tip}</Text>}
+            </View>
+          ),
         )}
-        {messages.map((m) => (
-          <View key={m.id} style={[styles.bubble, m.from === 'pt' ? styles.bubbleRight : styles.bubbleLeft]}>
-            <Text style={styles.bubbleOriginal}>{m.original}</Text>
-            <Text style={styles.bubbleTranslated}>{m.translated}</Text>
-            <Pressable
-              onPress={() => speak(m.translated, m.from === 'pt' ? getNativeSpeed() : 1, other(m.from))}
-              hitSlop={8}
-              style={{ alignSelf: 'flex-end' }}
-              accessibilityLabel="Ouvir de novo"
-            >
-              <Ionicons name="volume-high" size={18} color={colors.textMuted} />
-            </Pressable>
-          </View>
-        ))}
-        {dictation.listening && (
-          <View style={[styles.bubble, dictation.listening === 'pt' ? styles.bubbleRight : styles.bubbleLeft, { opacity: 0.7 }]}>
-            <Text style={styles.bubbleOriginal}>{dictation.partial || 'Ouvindo…'}</Text>
+        {listening === 'en' && (
+          <View style={[styles.bubble, styles.bubbleRight, { opacity: 0.7 }]}>
+            <Text style={styles.bubbleText}>{dictation.partial || 'Listening…'}</Text>
           </View>
         )}
-        {translating && <ActivityIndicator color={colors.primary} />}
       </ScrollView>
 
-      <View style={styles.talkBar}>
-        {(['en', 'pt'] as Lang[]).map((lang) => {
-          const active = dictation.listening === lang;
-          const blocked = (!!dictation.listening && !active) || translating;
-          return (
-            <Pressable
-              key={lang}
-              onPress={() => talk(lang)}
-              disabled={blocked}
-              style={({ pressed }) => [
-                styles.talkButton,
-                active && { backgroundColor: colors.danger },
-                { opacity: blocked ? 0.4 : pressed ? 0.8 : 1 },
-              ]}
-            >
-              <Ionicons name={active ? 'stop' : 'mic'} size={26} color="#fff" />
-              <Text style={styles.talkLabel}>
-                {FLAG[lang]} {lang === 'pt' ? 'Português' : 'English'}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      {messages.length > 0 && (
-        <Pressable onPress={() => setMessages([])} style={styles.clearChat} hitSlop={8}>
-          <Text style={styles.clearChatText}>Limpar conversa</Text>
-        </Pressable>
+      {(hint || listening === 'pt' || helping) && (
+        <View style={styles.hint}>
+          {listening === 'pt' ? (
+            <Text style={styles.muted}>🇧🇷 {dictation.partial || 'Fale em português o que você quer dizer…'}</Text>
+          ) : helping ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            hint && (
+              <>
+                <Text style={styles.muted}>Para dizer “{hint.pt}”, fale:</Text>
+                <View style={styles.hintRow}>
+                  <Text style={styles.hintEn} selectable>
+                    {hint.en}
+                  </Text>
+                  <Pressable onPress={() => speak(hint.en, getNativeSpeed(), 'en')} hitSlop={8} accessibilityLabel="Ouvir">
+                    <Ionicons name="volume-high" size={20} color={colors.primary} />
+                  </Pressable>
+                  <Pressable onPress={() => setHint(null)} hitSlop={8} accessibilityLabel="Fechar">
+                    <Ionicons name="close" size={20} color={colors.textMuted} />
+                  </Pressable>
+                </View>
+              </>
+            )
+          )}
+        </View>
       )}
+
+      <View style={styles.talkBar}>
+        <Pressable
+          onPress={askHelp}
+          disabled={listening === 'en' || helping}
+          style={({ pressed }) => [
+            styles.helpButton,
+            listening === 'pt' && { backgroundColor: colors.danger },
+            { opacity: listening === 'en' || helping ? 0.4 : pressed ? 0.8 : 1 },
+          ]}
+          accessibilityLabel="Como se diz em inglês?"
+        >
+          <Ionicons name={listening === 'pt' ? 'stop' : 'help-circle'} size={22} color="#fff" />
+          <Text style={styles.helpLabel}>🇧🇷 Como{'\n'}se diz?</Text>
+        </Pressable>
+        <Pressable
+          onPress={talk}
+          disabled={listening === 'pt' || helping}
+          style={({ pressed }) => [
+            styles.talkButton,
+            listening === 'en' && { backgroundColor: colors.danger },
+            { opacity: listening === 'pt' || helping ? 0.4 : pressed ? 0.8 : 1 },
+          ]}
+        >
+          <Ionicons name={listening === 'en' ? 'stop' : 'mic'} size={26} color="#fff" />
+          <Text style={styles.talkLabel}>{listening === 'en' ? 'Stop' : '🇺🇸 Speak English'}</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -322,8 +403,32 @@ const styles = StyleSheet.create({
   bubble: { maxWidth: '85%', borderRadius: radius.lg, padding: spacing.md, gap: 4 },
   bubbleLeft: { alignSelf: 'flex-start', backgroundColor: colors.surfaceAlt, borderBottomLeftRadius: 4 },
   bubbleRight: { alignSelf: 'flex-end', backgroundColor: colors.primaryDim, borderBottomRightRadius: 4 },
-  bubbleOriginal: { color: colors.textMuted, fontSize: 14 },
-  bubbleTranslated: { color: colors.text, fontSize: 17, fontWeight: '700' },
+  botName: { color: colors.primary, fontSize: 12, fontWeight: '800' },
+  bubbleText: { color: colors.text, fontSize: 17, fontWeight: '600', lineHeight: 24 },
+  bubblePt: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
+  tip: { color: colors.accent, fontSize: 13, lineHeight: 18, textAlign: 'right' },
+  chatTools: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceAlt,
+  },
+  chipText: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
+  hint: {
+    marginHorizontal: spacing.lg,
+    padding: spacing.md,
+    gap: 4,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.surface,
+  },
+  hintRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  hintEn: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '800' },
   talkBar: { flexDirection: 'row', gap: spacing.md, padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border },
   talkButton: {
     flex: 1,
@@ -334,6 +439,13 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   talkLabel: { color: '#fff', fontWeight: '800', fontSize: 15 },
-  clearChat: { alignSelf: 'center', paddingBottom: spacing.md },
-  clearChatText: { color: colors.textFaint, fontSize: 13, fontWeight: '600' },
+  helpButton: {
+    width: 96,
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  helpLabel: { color: '#fff', fontWeight: '700', fontSize: 12, textAlign: 'center' },
 });

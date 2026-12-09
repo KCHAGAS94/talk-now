@@ -26,7 +26,11 @@
       "Bash(xargs sed -n 1,40p)",
       "PowerShell(cd c:\\\\dev\\\\talk-now; npx expo-modules-autolinking resolve -p android --json 2>$null | ConvertFrom-Json | Select-Object -ExpandProperty modules | Where-Object { $_.packageName -match 'translator|speech' } | Select-Object packageName, sourceDir; npx expo install expo-speech-recognition 2>&1 | Select-Object -Last 3)",
       "Bash(grep -v \"\\\\.map$\\\\|bundle$\")",
-      "Bash(grep -v \"\\\\.map$\\\\|bundle$\\\\|\\\\.class$\")"
+      "Bash(grep -v \"\\\\.map$\\\\|bundle$\\\\|\\\\.class$\")",
+      "Bash(node --experimental-strip-types \"C:/Users/almox/AppData/Local/Temp/claude/s/899236680171/scratchpad/sim.mts\")",
+      "Bash(npx tsc *)",
+      "Bash(npx expo *)",
+      "Skill(claude-api)"
     ]
   }
 }
