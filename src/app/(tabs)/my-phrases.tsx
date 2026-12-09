@@ -24,7 +24,7 @@ export default function MyPhrasesScreen() {
         renderItem={({ item }) => <PhraseCard {...cardProps(item)} />}
         ListHeaderComponent={
           <Text style={styles.hint}>
-            Frases que você adiciona ficam aqui, fora da trilha. Para entrar na trilha, use a categoria &quot;Dia N&quot; (ex.: Dia 31).
+            Frases que você adiciona ficam aqui, fora da trilha.
           </Text>
         }
         ListEmptyComponent={

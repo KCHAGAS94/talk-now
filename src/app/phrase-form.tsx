@@ -1,8 +1,9 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Button, Chip, SectionLabel } from '@/components/ui';
+import { Button, SectionLabel } from '@/components/ui';
 import { speak } from '@/lib/audio';
 import { usePhrases } from '@/lib/PhrasesContext';
 import { colors, inputStyle, spacing } from '@/lib/theme';
@@ -10,13 +11,13 @@ import { DEFAULT_CATEGORY } from '@/lib/types';
 
 export default function PhraseFormScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { phrases, categories, addPhrases, updatePhrase, deletePhrase } = usePhrases();
+  const { phrases, addPhrases, updatePhrase, deletePhrase } = usePhrases();
   const existing = id ? phrases.find((p) => p.id === id) : undefined;
 
   const [english, setEnglish] = useState(existing?.english ?? '');
   const [phonetic, setPhonetic] = useState(existing?.phonetic ?? '');
   const [portuguese, setPortuguese] = useState(existing?.portuguese ?? '');
-  const [category, setCategory] = useState(existing?.category ?? DEFAULT_CATEGORY);
+  const category = existing?.category ?? DEFAULT_CATEGORY;
   const [saving, setSaving] = useState(false);
 
   const canSave = english.trim().length > 0 && portuguese.trim().length > 0 && !saving;
@@ -67,20 +68,14 @@ export default function PhraseFormScreen() {
         <Field label="Fonética aproximada" value={phonetic} onChangeText={setPhonetic} placeholder="Ái uéik ăp ér-li év-ri déi" />
         <Field label="Português *" value={portuguese} onChangeText={setPortuguese} placeholder="Eu acordo cedo todos os dias" autoCapitalize="sentences" />
 
+        {/* Locked: moving a phrase between days would break the course progress. */}
         <View>
-          <Field label="Categoria / bloco" value={category} onChangeText={setCategory} placeholder={DEFAULT_CATEGORY} autoCapitalize="sentences" />
-          {categories.length > 0 && (
-            <View style={styles.chips}>
-              {categories.map((c) => (
-                <Chip key={c} label={c} selected={c === category} onPress={() => setCategory(c)} />
-              ))}
-            </View>
-          )}
+          <SectionLabel>Categoria</SectionLabel>
+          <View style={[styles.input, styles.locked]}>
+            <Text style={styles.lockedText}>{category}</Text>
+            <Ionicons name="lock-closed" size={16} color={colors.textFaint} />
+          </View>
         </View>
-
-        <Text style={styles.levelHint}>
-          Use a categoria &quot;Dia N&quot; (ex.: Dia 31) para a frase entrar na trilha. Outras categorias ficam em &quot;Minhas frases&quot;.
-        </Text>
 
         <Button label={existing ? 'Salvar alterações' : 'Adicionar frase'} icon="checkmark" onPress={save} disabled={!canSave} />
         {existing && <Button label="Excluir frase" icon="trash" variant="danger" onPress={confirmDelete} />}
@@ -122,6 +117,6 @@ function Field({
 const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 48 },
   input: inputStyle,
-  levelHint: { color: colors.textFaint, fontSize: 12, lineHeight: 17, marginTop: spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
+  locked: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: 0.7 },
+  lockedText: { color: colors.text, fontSize: 16 },
 });
