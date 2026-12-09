@@ -1,9 +1,4 @@
-import {
-  createAudioPlayer,
-  requestNotificationPermissionsAsync,
-  setAudioModeAsync,
-  type AudioPlayer,
-} from 'expo-audio';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Speech from 'expo-speech';
 import { Alert } from 'react-native';
@@ -53,10 +48,11 @@ export async function saveRecording(tempUri: string, phraseId: string): Promise<
 
 // ---------- audio session ----------
 
+// Audio plays only while the app is open: nothing runs in the background (battery).
 export async function configurePlaybackMode(): Promise<void> {
   await setAudioModeAsync({
     playsInSilentMode: true,
-    shouldPlayInBackground: true,
+    shouldPlayInBackground: false,
     allowsRecording: false,
     interruptionMode: 'doNotMix',
   });
@@ -72,7 +68,8 @@ let player: AudioPlayer | null = null;
 let cancelCurrent: (() => void) | null = null;
 
 function getPlayer(): AudioPlayer {
-  if (!player) player = createAudioPlayer(null, { updateInterval: 100 });
+  // Status is only used to detect the end of a clip; a slower interval wakes the CPU less.
+  if (!player) player = createAudioPlayer(null, { updateInterval: 500 });
   return player;
 }
 
@@ -187,81 +184,4 @@ export async function speak(text: string, rate = NORMAL_RATE): Promise<void> {
       onError: finish,
     });
   });
-}
-
-// ---------- background keep-alive for the listening loop ----------
-//
-// Between phrases the loop is silent (TTS is not a media player), so iOS would
-// suspend the app once the screen is locked. Playing a looped silent track keeps
-// the audio session active, and its lock-screen entry shows the current phrase
-// (on Android this is also the media notification that keeps the process alive).
-
-let keepAlive: AudioPlayer | null = null;
-
-function silentWav(): Uint8Array {
-  const sampleRate = 8000;
-  const n = sampleRate; // one second, 8-bit mono
-  const buf = new ArrayBuffer(44 + n);
-  const v = new DataView(buf);
-  const str = (o: number, s: string) => {
-    for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i));
-  };
-  str(0, 'RIFF');
-  v.setUint32(4, 36 + n, true);
-  str(8, 'WAVE');
-  str(12, 'fmt ');
-  v.setUint32(16, 16, true);
-  v.setUint16(20, 1, true); // PCM
-  v.setUint16(22, 1, true); // mono
-  v.setUint32(24, sampleRate, true);
-  v.setUint32(28, sampleRate, true);
-  v.setUint16(32, 1, true);
-  v.setUint16(34, 8, true);
-  str(36, 'data');
-  v.setUint32(40, n, true);
-  new Uint8Array(buf, 44).fill(128); // 128 = silence for unsigned 8-bit PCM
-  return new Uint8Array(buf);
-}
-
-async function silentTrackUri(): Promise<string> {
-  const file = new File(Paths.cache, 'silence.wav');
-  if (!file.exists) {
-    file.create({ intermediates: true });
-    await file.write(silentWav());
-  }
-  return file.uri;
-}
-
-export async function startKeepAlive(title: string, subtitle: string): Promise<void> {
-  try {
-    await configurePlaybackMode();
-    await requestNotificationPermissionsAsync().catch(() => undefined);
-    if (!keepAlive) {
-      keepAlive = createAudioPlayer({ uri: await silentTrackUri() });
-      keepAlive.loop = true;
-      keepAlive.volume = 0;
-    }
-    keepAlive.play();
-    keepAlive.setActiveForLockScreen(true, { title, artist: subtitle, albumTitle: 'MyEnglishLoop' });
-  } catch (e) {
-    console.warn('keep-alive unavailable', e);
-  }
-}
-
-export function updateKeepAlive(title: string, subtitle: string): void {
-  try {
-    keepAlive?.updateLockScreenMetadata({ title, artist: subtitle, albumTitle: 'MyEnglishLoop' });
-  } catch {
-    // Lock-screen metadata is cosmetic.
-  }
-}
-
-export function stopKeepAlive(): void {
-  if (!keepAlive) return;
-  try {
-    keepAlive.clearLockScreenControls();
-    keepAlive.pause();
-  } catch {
-    // Ignore: the player may already be released.
-  }
 }

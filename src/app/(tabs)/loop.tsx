@@ -1,20 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { AppState, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { PhraseText } from '@/components/PhraseText';
 import { Card, Chip, EmptyState, SectionLabel, Segmented } from '@/components/ui';
-import {
-  NORMAL_RATE,
-  playFile,
-  resolveAudio,
-  SLOW_RATE,
-  speak,
-  startKeepAlive,
-  stopAll,
-  stopKeepAlive,
-  updateKeepAlive,
-} from '@/lib/audio';
+import { NORMAL_RATE, playFile, resolveAudio, SLOW_RATE, speak, stopAll } from '@/lib/audio';
 import { practicePhrases } from '@/lib/course';
 import { getMeta, setMeta } from '@/lib/db';
 import { usePhrases } from '@/lib/PhrasesContext';
@@ -102,15 +93,6 @@ export default function LoopScreen() {
 
   const current = queue.length ? queue[index % queue.length] : null;
 
-  // Stop everything when the screen unmounts.
-  useEffect(
-    () => () => {
-      runId.current++;
-      stopAll();
-      stopKeepAlive();
-    },
-    [],
-  );
 
   const runFrom = useCallback(
     async (start: number) => {
@@ -119,15 +101,14 @@ export default function LoopScreen() {
       const alive = () => runId.current === my;
       await stopAll();
       setPlaying(true);
-      const first = queueRef.current[start % queueRef.current.length];
-      await startKeepAlive(first.english, first.portuguese);
       markPracticed();
 
+      // 250 ms ticks: responsive enough to cancel, few wake-ups (battery).
       const sleep = async (ms: number, withCountdown: boolean) => {
         const end = Date.now() + ms;
         while (alive() && Date.now() < end) {
           if (withCountdown) setCountdown(Math.ceil((end - Date.now()) / 1000));
-          await new Promise((r) => setTimeout(r, 100));
+          await new Promise((r) => setTimeout(r, Math.min(250, Math.max(0, end - Date.now()))));
         }
       };
 
@@ -136,7 +117,6 @@ export default function LoopScreen() {
         if (!q.length) {
           // Every queued phrase was removed (e.g. all blocks deselected).
           runId.current++;
-          stopKeepAlive();
           setPlaying(false);
           setStage(null);
           break;
@@ -144,7 +124,6 @@ export default function LoopScreen() {
         i %= q.length;
         const p = q[i];
         setIndex(i);
-        updateKeepAlive(p.english, p.portuguese);
         const s = settingsRef.current;
         for (let r = 1; r <= s.repeats && alive(); r++) {
           setRepeat(r);
@@ -174,10 +153,19 @@ export default function LoopScreen() {
   const pause = useCallback(() => {
     runId.current++;
     stopAll();
-    stopKeepAlive();
     setPlaying(false);
     setStage(null);
   }, []);
+
+  // Tabs stay mounted, so stop the loop when leaving this tab…
+  useFocusEffect(useCallback(() => pause, [pause]));
+  // …and when the app goes to the background or the screen turns off.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') pause();
+    });
+    return () => sub.remove();
+  }, [pause]);
 
   const go = (delta: number) => {
     if (!queue.length) return;
@@ -294,8 +282,7 @@ export default function LoopScreen() {
       </View>
 
       <Text style={styles.note}>
-        O loop continua com a tela bloqueada ou o app em segundo plano (requer build de desenvolvimento/produção — no Expo Go o
-        áudio em segundo plano é limitado).
+        Para economizar bateria, o loop pausa ao sair do app, bloquear a tela ou trocar de aba.
       </Text>
     </ScrollView>
   );

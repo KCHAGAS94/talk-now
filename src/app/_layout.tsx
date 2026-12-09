@@ -1,9 +1,9 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, AppState, View } from 'react-native';
 
-import { configurePlaybackMode } from '@/lib/audio';
+import { configurePlaybackMode, stopAll } from '@/lib/audio';
 import { PhrasesProvider, usePhrases } from '@/lib/PhrasesContext';
 import { colors } from '@/lib/theme';
 
@@ -40,6 +40,11 @@ function RootStack() {
 export default function RootLayout() {
   useEffect(() => {
     configurePlaybackMode().catch((e) => console.warn('audio mode', e));
+    // Battery: nothing keeps playing once the app leaves the screen.
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') stopAll();
+    });
+    return () => sub.remove();
   }, []);
 
   return (
