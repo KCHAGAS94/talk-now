@@ -48,13 +48,110 @@ export async function saveRecording(tempUri: string, phraseId: string): Promise<
 
 // ---------- audio session ----------
 
-// Audio plays only while the app is open: nothing runs in the background (battery).
+// Background playback is allowed so the Loop can keep talking with the screen locked.
+// Everything else is still stopped when the app leaves the screen (see _layout.tsx).
 export async function configurePlaybackMode(): Promise<void> {
   await setAudioModeAsync({
     playsInSilentMode: true,
-    shouldPlayInBackground: false,
+    shouldPlayInBackground: true,
     allowsRecording: false,
     interruptionMode: 'doNotMix',
+  });
+}
+
+// ---------- background loop keep-alive ----------
+//
+// While the Loop plays, a silent clip loops on its own player with lock-screen
+// controls. That starts Android's media foreground service (and keeps the iOS audio
+// session alive), so the app is not frozen with the screen locked.
+// React Native's setTimeout does NOT fire on Android while the screen is locked, so
+// waits during the Loop are measured with this player's status events instead.
+
+let keepAlive: AudioPlayer | null = null;
+let keepAliveSub: { remove: () => void } | null = null;
+let backgroundLoop = false;
+const tickListeners = new Set<() => void>();
+
+/** True while the Loop is playing: the app must not stop audio when it goes to the background. */
+export function isBackgroundLoopActive(): boolean {
+  return backgroundLoop;
+}
+
+/**
+ * Starts the keep-alive. `onExternalPause` runs if the system or the lock-screen
+ * controls pause it (pause button, phone call), so the Loop can pause too.
+ */
+export function startBackgroundLoop(title: string, onExternalPause: () => void): void {
+  backgroundLoop = true;
+  if (!keepAlive) {
+    keepAlive = createAudioPlayer(require('../../assets/sounds/silence.wav'), { updateInterval: 250 });
+    keepAlive.loop = true;
+  }
+  const p = keepAlive;
+  keepAliveSub?.remove();
+  let wasPlaying = false;
+  const sub = p.addListener('playbackStatusUpdate', (s) => {
+    tickListeners.forEach((fn) => fn());
+    if (s.playing) wasPlaying = true;
+    else if (wasPlaying && backgroundLoop && keepAliveSub === sub) {
+      wasPlaying = false;
+      onExternalPause();
+    }
+  });
+  keepAliveSub = sub;
+  p.play();
+  try {
+    p.setActiveForLockScreen(true, { title, artist: 'MyEnglishLoop' });
+  } catch (e) {
+    console.warn('lock screen', e);
+  }
+}
+
+export function updateBackgroundLoopTitle(title: string): void {
+  if (!backgroundLoop || !keepAlive) return;
+  try {
+    keepAlive.updateLockScreenMetadata({ title, artist: 'MyEnglishLoop' });
+  } catch {
+    // Lock-screen info is cosmetic.
+  }
+}
+
+export function stopBackgroundLoop(): void {
+  backgroundLoop = false;
+  keepAliveSub?.remove();
+  keepAliveSub = null;
+  if (!keepAlive) return;
+  keepAlive.pause();
+  try {
+    keepAlive.setActiveForLockScreen(false);
+  } catch {
+    // Already inactive.
+  }
+}
+
+/**
+ * Waits `ms`, calling `onTick` with the seconds left, until done or `alive()` is false.
+ * Wakes on a timer (foreground) or on keep-alive status events (screen locked).
+ */
+export function waitMs(ms: number, alive: () => boolean, onTick?: (secondsLeft: number) => void): Promise<void> {
+  const end = Date.now() + ms;
+  return new Promise<void>((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      const left = end - Date.now();
+      if (!alive() || left <= 0) {
+        tickListeners.delete(check);
+        clearTimeout(timer);
+        resolve();
+        return;
+      }
+      onTick?.(Math.ceil(left / 1000));
+      clearTimeout(timer);
+      // 250 ms ticks: responsive enough to cancel, few wake-ups (battery).
+      timer = setTimeout(check, Math.min(250, left));
+    };
+    tickListeners.add(check);
+    check();
   });
 }
 

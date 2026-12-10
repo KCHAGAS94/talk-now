@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, AppState, View } from 'react-native';
 
-import { configurePlaybackMode, stopAll } from '@/lib/audio';
+import { configurePlaybackMode, isBackgroundLoopActive, stopAll } from '@/lib/audio';
 import { PhrasesProvider, usePhrases } from '@/lib/PhrasesContext';
 import { colors } from '@/lib/theme';
 
@@ -41,9 +41,10 @@ function RootStack() {
 export default function RootLayout() {
   useEffect(() => {
     configurePlaybackMode().catch((e) => console.warn('audio mode', e));
-    // Battery: nothing keeps playing once the app leaves the screen.
+    // Battery: nothing keeps playing once the app leaves the screen, except the Loop
+    // while its play is on (it keeps talking with the screen locked).
     const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') stopAll();
+      if (state !== 'active' && !isBackgroundLoopActive()) stopAll();
     });
     return () => sub.remove();
   }, []);

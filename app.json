@@ -31,7 +31,7 @@
         "expo-audio",
         {
           "microphonePermission": "O MyEnglishLoop usa o microfone para gravar a sua pronúncia das frases.",
-          "enableBackgroundPlayback": false
+          "enableBackgroundPlayback": true
         }
       ],
       "expo-sqlite",

@@ -1,11 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { AppState, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { PhraseText } from '@/components/PhraseText';
 import { Card, Chip, EmptyState, SectionLabel, Segmented } from '@/components/ui';
-import { NORMAL_RATE, playFile, resolveAudio, SLOW_RATE, speak, stopAll } from '@/lib/audio';
+import {
+  NORMAL_RATE,
+  playFile,
+  resolveAudio,
+  SLOW_RATE,
+  speak,
+  startBackgroundLoop,
+  stopAll,
+  stopBackgroundLoop,
+  updateBackgroundLoopTitle,
+  waitMs,
+} from '@/lib/audio';
 import { practicePhrases } from '@/lib/course';
 import { getMeta, setMeta } from '@/lib/db';
 import { usePhrases } from '@/lib/PhrasesContext';
@@ -94,6 +105,14 @@ export default function LoopScreen() {
   const current = queue.length ? queue[index % queue.length] : null;
 
 
+  const pause = useCallback(() => {
+    runId.current++;
+    stopBackgroundLoop();
+    stopAll();
+    setPlaying(false);
+    setStage(null);
+  }, []);
+
   const runFrom = useCallback(
     async (start: number) => {
       if (!queueRef.current.length) return;
@@ -102,28 +121,24 @@ export default function LoopScreen() {
       await stopAll();
       setPlaying(true);
       markPracticed();
+      // Keeps talking with the screen locked; the lock-screen pause button pauses the Loop.
+      startBackgroundLoop(queueRef.current[start % queueRef.current.length].english, pause);
 
-      // 250 ms ticks: responsive enough to cancel, few wake-ups (battery).
-      const sleep = async (ms: number, withCountdown: boolean) => {
-        const end = Date.now() + ms;
-        while (alive() && Date.now() < end) {
-          if (withCountdown) setCountdown(Math.ceil((end - Date.now()) / 1000));
-          await new Promise((r) => setTimeout(r, Math.min(250, Math.max(0, end - Date.now()))));
-        }
-      };
+      // No plain setTimeout here: it stops firing on Android with the screen locked.
+      const sleep = (ms: number, withCountdown: boolean) =>
+        waitMs(ms, alive, withCountdown ? setCountdown : undefined);
 
       for (let i = start; alive(); i++) {
         const q = queueRef.current;
         if (!q.length) {
           // Every queued phrase was removed (e.g. all blocks deselected).
-          runId.current++;
-          setPlaying(false);
-          setStage(null);
+          pause();
           break;
         }
         i %= q.length;
         const p = q[i];
         setIndex(i);
+        updateBackgroundLoopTitle(p.english);
         const s = settingsRef.current;
         for (let r = 1; r <= s.repeats && alive(); r++) {
           setRepeat(r);
@@ -147,25 +162,12 @@ export default function LoopScreen() {
         }
       }
     },
-    [markPracticed],
+    [markPracticed, pause],
   );
 
-  const pause = useCallback(() => {
-    runId.current++;
-    stopAll();
-    setPlaying(false);
-    setStage(null);
-  }, []);
-
-  // Tabs stay mounted, so stop the loop when leaving this tab…
+  // Tabs stay mounted, so stop the loop when leaving this tab. Locking the screen or
+  // leaving the app does NOT pause it: while play is on, it keeps talking.
   useFocusEffect(useCallback(() => pause, [pause]));
-  // …and when the app goes to the background or the screen turns off.
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') pause();
-    });
-    return () => sub.remove();
-  }, [pause]);
 
   const go = (delta: number) => {
     if (!queue.length) return;
