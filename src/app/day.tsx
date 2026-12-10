@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DayNotes } from '@/components/DayNotes';
@@ -19,6 +20,7 @@ export default function DayScreen() {
   const { cardProps } = usePhraseCardAudio();
   const insets = useSafeAreaInsets();
   const keyboardOpen = useKeyboardOpen();
+  const [notesOpen, setNotesOpen] = useState(false);
 
   const stage = { level, day };
   const phrases = progress.phrasesByDay.get(day) ?? [];
@@ -29,7 +31,25 @@ export default function DayScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Stack.Screen options={{ title: `Nível ${level} · Dia ${day}` }} />
+      <Stack.Screen
+        options={{
+          title: `Nível ${level} · Dia ${day}`,
+          // Notes icon on the opposite side of the title.
+          headerRight:
+            info && unlocked
+              ? () => (
+                  <Pressable
+                    onPress={() => setNotesOpen((o) => !o)}
+                    hitSlop={12}
+                    accessibilityLabel={notesOpen ? 'Fechar anotações' : 'Minhas anotações'}
+                    style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+                  >
+                    <Ionicons name={notesOpen ? 'create' : 'create-outline'} size={24} color={notesOpen ? colors.accent : colors.text} />
+                  </Pressable>
+                )
+              : undefined,
+        }}
+      />
       {!info || !unlocked ? (
         <EmptyState icon="lock-closed" title="Lição bloqueada" text="Conclua as lições anteriores da trilha para liberar esta." />
       ) : (
@@ -45,9 +65,6 @@ export default function DayScreen() {
                 Estude as {phrases.length} frases abaixo: ouça, grave sua voz e depois faça a lição ({info.exercise}).
               </Text>
             </Card>
-
-            {/* Near the top so the keyboard never covers it. */}
-            <DayNotes level={level} day={day} />
 
             {phrases.map((p) => (
               <PhraseCard key={p.id} {...cardProps(p)} displayLevel={level} showCategory={false} />
@@ -66,6 +83,21 @@ export default function DayScreen() {
               />
               {done && <Text style={styles.doneNote}>✓ Lição concluída. Refazer dá XP extra.</Text>}
             </View>
+          )}
+
+          {/* Notes float above the phrases: backdrop + panel with a higher zIndex/elevation.
+              Pinned to the top so the keyboard never covers it. */}
+          {notesOpen && (
+            <>
+              <Pressable
+                style={styles.backdrop}
+                onPress={() => setNotesOpen(false)}
+                accessibilityLabel="Fechar anotações"
+              />
+              <View style={styles.notesPanel}>
+                <DayNotes level={level} day={day} onClose={() => setNotesOpen(false)} autoFocus />
+              </View>
+            </>
           )}
         </KeyboardAvoidingView>
       )}
@@ -92,4 +124,17 @@ const styles = StyleSheet.create({
   goal: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
   footer: { padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border, gap: spacing.sm, backgroundColor: colors.bg },
   doneNote: { color: colors.success, textAlign: 'center', fontSize: 13, fontWeight: '700' },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)', zIndex: 10, elevation: 10 },
+  notesPanel: {
+    position: 'absolute',
+    top: spacing.md,
+    left: spacing.lg,
+    right: spacing.lg,
+    zIndex: 11,
+    elevation: 11,
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+  },
 });

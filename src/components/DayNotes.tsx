@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { getNote, saveNote } from '@/lib/db';
 import { colors, inputStyle, spacing } from '@/lib/theme';
@@ -10,7 +10,20 @@ import { Card } from './ui';
 const SAVE_DELAY_MS = 700;
 
 /** Free-text notes for one lesson day, saved automatically while typing. */
-export function DayNotes({ level, day, onFocus }: { level: number; day: number; onFocus?: () => void }) {
+export function DayNotes({
+  level,
+  day,
+  onFocus,
+  onClose,
+  autoFocus,
+}: {
+  level: number;
+  day: number;
+  onFocus?: () => void;
+  /** Shows a close (✕) button in the header. */
+  onClose?: () => void;
+  autoFocus?: boolean;
+}) {
   const [text, setText] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<'idle' | 'pending' | 'saved'>('idle');
@@ -62,21 +75,35 @@ export function DayNotes({ level, day, onFocus }: { level: number; day: number; 
         <Ionicons name="create-outline" size={18} color={colors.accent} />
         <Text style={styles.title}>Minhas anotações</Text>
         <Text style={styles.status}>{status === 'pending' ? 'Salvando…' : status === 'saved' ? '✓ Salvo' : ''}</Text>
+        {onClose && (
+          <Pressable
+            onPress={() => {
+              flush();
+              onClose();
+            }}
+            hitSlop={12}
+            accessibilityLabel="Fechar anotações"
+          >
+            <Ionicons name="close" size={22} color={colors.textMuted} />
+          </Pressable>
+        )}
       </View>
-      <TextInput
-        value={text}
-        onChangeText={onChange}
-        onBlur={flush}
-        onFocus={onFocus}
-        editable={loaded}
-        multiline
-        // Fixed height + internal scroll: the box never grows under the keyboard.
-        scrollEnabled
-        placeholder="Anote o que aprendeu hoje: palavras novas, dúvidas, dicas de pronúncia…"
-        placeholderTextColor={colors.textFaint}
-        style={[inputStyle, styles.input]}
-        textAlignVertical="top"
-      />
+      {loaded && (
+        <TextInput
+          value={text}
+          onChangeText={onChange}
+          onBlur={flush}
+          onFocus={onFocus}
+          autoFocus={autoFocus}
+          multiline
+          // Fixed height + internal scroll: the box never grows under the keyboard.
+          scrollEnabled
+          placeholder="Anote o que aprendeu hoje: palavras novas, dúvidas, dicas de pronúncia…"
+          placeholderTextColor={colors.textFaint}
+          style={[inputStyle, styles.input]}
+          textAlignVertical="top"
+        />
+      )}
     </Card>
   );
 }
