@@ -1,7 +1,7 @@
 import { translate } from 'offline-translator';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { speak } from './audio';
+import { playFile, speak } from './audio';
 import {
   friendsConfigured,
   getFriends,
@@ -12,6 +12,7 @@ import {
   saveMyName,
   sendMessage,
   subscribeInbox,
+  uploadVoice,
   type Friend,
   type FriendMessage,
 } from './friends';
@@ -79,8 +80,9 @@ export function useFriends(enabled: boolean) {
       if (activeRef.current === m.from_code) {
         setChat((c) => (c && c.code === m.from_code ? { ...c, list: addUnique(c.list, m) } : c));
         fillTranslation(m);
-        // Like the Loop bot: the answer is read out loud in English.
-        void speak(m.en, getNativeSpeed(), 'en');
+        // Plays the friend's own voice; text-only messages are read by the English voice.
+        if (m.audio_url) void playFile(m.audio_url);
+        else void speak(m.en, getNativeSpeed(), 'en');
       } else {
         setUnread((u) => (u.includes(m.from_code) ? u : [...u, m.from_code]));
       }
@@ -116,12 +118,24 @@ export function useFriends(enabled: boolean) {
     setChat(null);
   }, []);
 
-  /** Sends to the open chat. Throws with a readable message on failure. */
+  /**
+   * Sends to the open chat: English + Portuguese, optionally the pronunciation and
+   * the user's own voice (local file, uploaded first). Throws with a readable message on failure.
+   */
   const send = useCallback(
-    async (en: string, pt: string) => {
+    async (en: string, pt: string, extra?: { phonetic?: string; voiceUri?: string }) => {
       const code = activeRef.current;
       if (!me || !code) return;
-      const m = await sendMessage({ from_code: me, to_code: code, from_name: myName, en, pt });
+      const audio_url = extra?.voiceUri ? await uploadVoice(me, extra.voiceUri) : '';
+      const m = await sendMessage({
+        from_code: me,
+        to_code: code,
+        from_name: myName,
+        en,
+        pt,
+        phonetic: extra?.phonetic ?? '',
+        audio_url,
+      });
       setChat((c) => (c && c.code === code ? { ...c, list: addUnique(c.list, m) } : c));
     },
     [me, myName],

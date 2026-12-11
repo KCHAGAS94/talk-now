@@ -17,7 +17,7 @@ import {
 import { FriendsSheet } from '@/components/FriendsSheet';
 import { NativeButton } from '@/components/NativeButton';
 import { Button, Card, EmptyState, IconButton, Segmented } from '@/components/ui';
-import { speak, stopAll } from '@/lib/audio';
+import { playFile, speak, stopAll } from '@/lib/audio';
 import { grammarTip, GREETING, GREETING_PT, newChatState, reply, type ChatState } from '@/lib/chatPartner';
 import { practicePhrases } from '@/lib/course';
 import { getNativeSpeed } from '@/lib/nativeSpeed';
@@ -27,6 +27,8 @@ import { colors, inputStyle, radius, spacing } from '@/lib/theme';
 import { DEFAULT_CATEGORY } from '@/lib/types';
 import { useDictation } from '@/lib/useDictation';
 import { useFriends } from '@/lib/useFriends';
+import { buildPhoneticDict, phoneticFor } from '@/lib/phonetics';
+import { useSpeechRecorder } from '@/lib/useSpeechRecorder';
 
 type Mode = 'translate' | 'conversation';
 const NAME: Record<Lang, string> = { pt: 'Português', en: 'Inglês' };
@@ -218,14 +220,41 @@ function TranslateMode() {
 // Portuguese translation, "Como se diz?" and "Speak English".
 // ---------------------------------------------------------------------------
 
-type ChatMsg = { id: number; who: 'bot' | 'me'; text: string; pt?: string; tip?: string; source?: string };
+type ChatMsg = {
+  id: number;
+  who: 'bot' | 'me';
+  text: string;
+  pt?: string;
+  tip?: string;
+  source?: string;
+  /** Pronunciation help, e.g. "Ái láik pít-sa". */
+  phonetic?: string;
+  /** The person's own voice (friends chat). */
+  audio?: string;
+};
+
+/** A voice message recorded for a friend, waiting to be sent. */
+type Draft = { uri: string; text: string; phonetic: string };
 
 const firstMessage = (): ChatMsg[] => [{ id: 0, who: 'bot', text: GREETING, pt: GREETING_PT }];
 
 function ConversationMode() {
   const dictation = useDictation();
   const friends = useFriends(true);
-  const { progress } = usePhrases();
+  const { progress, phrases } = usePhrases();
+  // Pronunciation help learned from the phonetics of your phrases.
+  const phoneticDict = useMemo(() => buildPhoneticDict(phrases), [phrases]);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  // With a friend, "Speak English" records your voice and shows what the phone understood before sending.
+  const voice = useSpeechRecorder(
+    useCallback(
+      (_key: string, uri: string, heard: string | null) => {
+        const text = heard ?? '';
+        setDraft({ uri, text, phonetic: text ? phoneticFor(text, phoneticDict) : '' });
+      },
+      [phoneticDict],
+    ),
+  );
   // Loop talks with what the user already learned: unlocked course days + "Minhas frases".
   const vocab = useMemo(() => buildVocab(practicePhrases(progress, true)), [progress]);
   const [botMessages, setBotMessages] = useState<ChatMsg[]>(firstMessage);
@@ -246,20 +275,28 @@ function ConversationMode() {
   const messages: ChatMsg[] = friendChat
     ? friendChat.list.map((m) => {
         const mine = m.from_code === friends.me;
-        return { id: m.id, who: mine ? 'me' : 'bot', text: m.en, pt: m.pt, tip: mine ? grammarTip(m.en) : undefined };
+        return {
+          id: m.id,
+          who: mine ? 'me' : 'bot',
+          text: m.en,
+          pt: m.pt,
+          tip: mine ? grammarTip(m.en) : undefined,
+          phonetic: m.phonetic || phoneticFor(m.en, phoneticDict),
+          audio: m.audio_url || undefined,
+        };
       })
     : botMessages;
   const setMessages = setBotMessages;
 
   const chat = () => (chatRef.current ??= newChatState());
 
-  /** Sends one message to the friend: English + Portuguese, so both sides see both. */
-  const sendToFriend = async (en: string, pt?: string) => {
+  /** Sends one message to the friend: English + Portuguese + pronunciation (+ your voice), so both sides see everything. */
+  const sendToFriend = async (en: string, pt?: string, voiceUri?: string) => {
     setSending(true);
     try {
       let ptText = pt;
       if (ptText === undefined) ptText = await translate(en, 'en', 'pt').catch(() => '');
-      await friends.send(en, ptText);
+      await friends.send(en, ptText, { phonetic: phoneticFor(en, phoneticDict), voiceUri });
       return true;
     } catch (e) {
       Alert.alert('Mensagem não enviada', `Verifique a internet e tente de novo.\n\n${(e as Error).message}`);
@@ -310,8 +347,23 @@ function ConversationMode() {
   };
 
   const talk = () => {
+    if (friendChat) {
+      // Friends: record the voice (and its text) to review before sending.
+      if (voice.isRecording) void voice.stop();
+      else if (!dictation.listening) {
+        setHint(null);
+        setDraft(null);
+        void voice.start('friend');
+      }
+      return;
+    }
     if (dictation.listening === 'en') dictation.stop();
     else if (!dictation.listening) dictation.start('en', onHeard);
+  };
+
+  const sendDraft = async () => {
+    if (!draft?.text) return;
+    if (await sendToFriend(draft.text, undefined, draft.uri)) setDraft(null);
   };
 
   const restart = () => {
@@ -324,11 +376,13 @@ function ConversationMode() {
   const pickPartner = (code: string | null) => {
     void stopAll();
     setHint(null);
+    setDraft(null);
     if (code) friends.open(code);
     else friends.close();
   };
 
   const listening = dictation.listening;
+  const recording = voice.isRecording;
   const unreadOthers = friends.unread.filter((c) => c !== friendChat?.code).length;
 
   return (
@@ -380,36 +434,53 @@ function ConversationMode() {
           m.who === 'bot' ? (
             <View key={m.id} style={[styles.bubble, styles.bubbleLeft]}>
               <Text style={styles.botName}>{friendChat ? `👤 ${partnerName}` : '🤖 Loop'}</Text>
+              {!!m.phonetic && <Text style={styles.phonetic}>({m.phonetic})</Text>}
               <Text style={styles.bubbleText} selectable>
                 {m.text}
               </Text>
               {showPt && !!m.pt && <Text style={styles.bubblePt}>{m.pt}</Text>}
               {!!m.source && <Text style={styles.source}>📚 Do seu vocabulário · {m.source}</Text>}
-              <Pressable
-                onPress={() => speak(m.text, getNativeSpeed(), 'en')}
-                hitSlop={8}
-                style={{ alignSelf: 'flex-end' }}
-                accessibilityLabel="Ouvir de novo"
-              >
-                <Ionicons name="volume-high" size={18} color={colors.textMuted} />
-              </Pressable>
+              <PlayIcon audio={m.audio} text={m.text} />
             </View>
           ) : (
             <View key={m.id} style={{ alignSelf: 'flex-end', maxWidth: '85%', gap: 4 }}>
               <View style={[styles.bubble, styles.bubbleRight, { maxWidth: '100%' }]}>
+                {friendChat && !!m.phonetic && <Text style={styles.phonetic}>({m.phonetic})</Text>}
                 <Text style={styles.bubbleText}>{m.text}</Text>
                 {friendChat && showPt && !!m.pt && <Text style={styles.bubblePt}>{m.pt}</Text>}
+                {friendChat && <PlayIcon audio={m.audio} text={m.text} />}
               </View>
               {!!m.tip && <Text style={styles.tip}>💡 {m.tip}</Text>}
             </View>
           ),
         )}
-        {listening === 'en' && (
+        {(listening === 'en' || recording) && (
           <View style={[styles.bubble, styles.bubbleRight, { opacity: 0.7 }]}>
-            <Text style={styles.bubbleText}>{dictation.partial || 'Listening…'}</Text>
+            <Text style={styles.bubbleText}>{recording ? '🎙️ Gravando… toque em Stop quando terminar' : dictation.partial || 'Listening…'}</Text>
           </View>
         )}
       </ScrollView>
+
+      {friendChat && draft && !recording && (
+        <View style={styles.hint}>
+          {draft.text ? (
+            <>
+              <Text style={styles.muted}>O app entendeu:</Text>
+              {!!draft.phonetic && <Text style={styles.phonetic}>({draft.phonetic})</Text>}
+              <Text style={[styles.hintEn, { color: colors.success }]}>✓ {draft.text}</Text>
+            </>
+          ) : (
+            <Text style={[styles.hintEn, { color: colors.danger }]}>✗ O app não entendeu. Fale de novo, mais perto do microfone.</Text>
+          )}
+          <View style={styles.draftRow}>
+            <IconButton icon="play" label="Ouvir" onPress={() => playFile(draft.uri)} />
+            <IconButton icon="trash" label="Descartar" onPress={() => setDraft(null)} />
+            {!!draft.text && (
+              <IconButton icon="send" label={sending ? 'Enviando…' : 'Enviar'} disabled={sending} onPress={sendDraft} />
+            )}
+          </View>
+        </View>
+      )}
 
       {(hint || listening === 'pt' || helping) && (
         <View style={styles.hint}>
@@ -452,11 +523,11 @@ function ConversationMode() {
       <View style={styles.talkBar}>
         <Pressable
           onPress={askHelp}
-          disabled={listening === 'en' || helping}
+          disabled={listening === 'en' || recording || helping}
           style={({ pressed }) => [
             styles.helpButton,
             listening === 'pt' && { backgroundColor: colors.danger },
-            { opacity: listening === 'en' || helping ? 0.4 : pressed ? 0.8 : 1 },
+            { opacity: listening === 'en' || recording || helping ? 0.4 : pressed ? 0.8 : 1 },
           ]}
           accessibilityLabel="Como se diz em inglês?"
         >
@@ -468,15 +539,29 @@ function ConversationMode() {
           disabled={listening === 'pt' || helping || sending}
           style={({ pressed }) => [
             styles.talkButton,
-            listening === 'en' && { backgroundColor: colors.danger },
+            (listening === 'en' || recording) && { backgroundColor: colors.danger },
             { opacity: listening === 'pt' || helping || sending ? 0.4 : pressed ? 0.8 : 1 },
           ]}
         >
-          <Ionicons name={listening === 'en' ? 'stop' : 'mic'} size={26} color="#fff" />
-          <Text style={styles.talkLabel}>{listening === 'en' ? 'Stop' : '🇺🇸 Speak English'}</Text>
+          <Ionicons name={listening === 'en' || recording ? 'stop' : 'mic'} size={26} color="#fff" />
+          <Text style={styles.talkLabel}>{listening === 'en' || recording ? 'Stop' : '🇺🇸 Speak English'}</Text>
         </Pressable>
       </View>
     </View>
+  );
+}
+
+/** Plays the person's own voice when there is one, otherwise the English voice reads the text. */
+function PlayIcon({ audio, text }: { audio?: string; text: string }) {
+  return (
+    <Pressable
+      onPress={() => (audio ? playFile(audio) : speak(text, getNativeSpeed(), 'en'))}
+      hitSlop={8}
+      style={{ alignSelf: 'flex-end' }}
+      accessibilityLabel={audio ? 'Ouvir a voz' : 'Ouvir de novo'}
+    >
+      <Ionicons name={audio ? 'play-circle' : 'volume-high'} size={audio ? 22 : 18} color={colors.textMuted} />
+    </Pressable>
   );
 }
 
@@ -527,6 +612,8 @@ const styles = StyleSheet.create({
   },
   hintRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   hintEn: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '800' },
+  phonetic: { color: colors.accent, fontSize: 14, fontStyle: 'italic' },
+  draftRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   talkBar: { flexDirection: 'row', gap: spacing.md, padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border },
   talkButton: {
     flex: 1,

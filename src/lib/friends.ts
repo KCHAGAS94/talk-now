@@ -1,4 +1,7 @@
+import 'react-native-url-polyfill/auto';
+
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { File } from 'expo-file-system';
 
 import { SUPABASE_KEY, SUPABASE_URL } from '@/config/supabase';
 
@@ -27,8 +30,14 @@ export type FriendMessage = {
   from_name: string;
   en: string;
   pt: string;
+  /** Brazilian-style pronunciation of `en` ('' = none). */
+  phonetic: string;
+  /** Public URL of the sender's own voice ('' = text only). */
+  audio_url: string;
   created_at: string;
 };
+
+export type NewFriendMessage = Omit<FriendMessage, 'id' | 'created_at'>;
 
 // ---------- my identity and contacts (stored on the device) ----------
 
@@ -83,7 +92,18 @@ export async function loadHistory(me: string, friend: string): Promise<FriendMes
   return (data as FriendMessage[]).reverse();
 }
 
-export async function sendMessage(msg: Omit<FriendMessage, 'id' | 'created_at'>): Promise<FriendMessage> {
+const VOICE_BUCKET = 'voices';
+
+/** Uploads a voice recording (WAV from the speech recognizer) and returns its public URL. */
+export async function uploadVoice(me: string, localUri: string): Promise<string> {
+  const bytes = await new File(localUri).arrayBuffer();
+  const path = `${me}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.wav`;
+  const { error } = await sb().storage.from(VOICE_BUCKET).upload(path, bytes, { contentType: 'audio/wav' });
+  if (error) throw new Error(error.message);
+  return sb().storage.from(VOICE_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+export async function sendMessage(msg: NewFriendMessage): Promise<FriendMessage> {
   const { data, error } = await sb().from('messages').insert(msg).select().single();
   if (error) throw new Error(error.message);
   return data as FriendMessage;
@@ -96,7 +116,7 @@ export function subscribeInbox(me: string, onMessage: (m: FriendMessage) => void
     .on(
       'postgres_changes',
       { event: 'INSERT', schema: 'public', table: 'messages', filter: `to_code=eq.${me}` },
-      (payload) => onMessage(payload.new as FriendMessage),
+      (payload: { new: unknown }) => onMessage(payload.new as FriendMessage),
     )
     .subscribe();
   return () => {
