@@ -132,6 +132,11 @@ const TIPS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/\bi'?m agree\b/, () => 'Diga apenas "I agree".'],
 ];
 
+/** Grammar tip (in Portuguese) for a common mistake in what the user said, if any. */
+export function grammarTip(input: string): string | undefined {
+  return findTip(normalize(input));
+}
+
 function findTip(t: string): string | undefined {
   for (const [re, make] of TIPS) {
     const m = t.match(re);

@@ -14,15 +14,17 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
+import { FriendsSheet } from '@/components/FriendsSheet';
 import { NativeButton } from '@/components/NativeButton';
 import { Button, Card, EmptyState, IconButton, Segmented } from '@/components/ui';
 import { speak, stopAll } from '@/lib/audio';
-import { GREETING, GREETING_PT, newChatState, reply, type ChatState } from '@/lib/chatPartner';
+import { grammarTip, GREETING, GREETING_PT, newChatState, reply, type ChatState } from '@/lib/chatPartner';
 import { getNativeSpeed } from '@/lib/nativeSpeed';
 import { usePhrases } from '@/lib/PhrasesContext';
 import { colors, inputStyle, radius, spacing } from '@/lib/theme';
 import { DEFAULT_CATEGORY } from '@/lib/types';
 import { useDictation } from '@/lib/useDictation';
+import { useFriends } from '@/lib/useFriends';
 
 type Mode = 'translate' | 'conversation';
 const NAME: Record<Lang, string> = { pt: 'Português', en: 'Inglês' };
@@ -209,7 +211,9 @@ function TranslateMode() {
 }
 
 // ---------------------------------------------------------------------------
-// Conversa: practice speaking English with Loop, who answers in English (text + voice).
+// Conversa: practice speaking English with Loop (the bot) or with a friend who
+// shared their app code. Same screen for both: English bubbles with the
+// Portuguese translation, "Como se diz?" and "Speak English".
 // ---------------------------------------------------------------------------
 
 type ChatMsg = { id: number; who: 'bot' | 'me'; text: string; pt?: string; tip?: string };
@@ -218,18 +222,54 @@ const firstMessage = (): ChatMsg[] => [{ id: 0, who: 'bot', text: GREETING, pt: 
 
 function ConversationMode() {
   const dictation = useDictation();
-  const [messages, setMessages] = useState<ChatMsg[]>(firstMessage);
+  const friends = useFriends(true);
+  const [botMessages, setBotMessages] = useState<ChatMsg[]>(firstMessage);
   const [showPt, setShowPt] = useState(true);
   const [hint, setHint] = useState<{ pt: string; en: string } | null>(null);
   const [helping, setHelping] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [picking, setPicking] = useState(false);
   const chatRef = useRef<ChatState | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const nextId = useRef(1);
 
+  // null = talking to Loop (the bot).
+  const friendChat = friends.chat;
+  const friend = friendChat ? friends.friends.find((f) => f.code === friendChat.code) : undefined;
+  const partnerName = friendChat ? (friend?.name ?? friendChat.code) : 'Loop';
+
+  const messages: ChatMsg[] = friendChat
+    ? friendChat.list.map((m) => {
+        const mine = m.from_code === friends.me;
+        return { id: m.id, who: mine ? 'me' : 'bot', text: m.en, pt: m.pt, tip: mine ? grammarTip(m.en) : undefined };
+      })
+    : botMessages;
+  const setMessages = setBotMessages;
+
   const chat = () => (chatRef.current ??= newChatState());
+
+  /** Sends one message to the friend: English + Portuguese, so both sides see both. */
+  const sendToFriend = async (en: string, pt?: string) => {
+    setSending(true);
+    try {
+      let ptText = pt;
+      if (ptText === undefined) ptText = await translate(en, 'en', 'pt').catch(() => '');
+      await friends.send(en, ptText);
+      return true;
+    } catch (e) {
+      Alert.alert('Mensagem não enviada', `Verifique a internet e tente de novo.\n\n${(e as Error).message}`);
+      return false;
+    } finally {
+      setSending(false);
+    }
+  };
 
   const onHeard = async (said: string) => {
     setHint(null);
+    if (friendChat) {
+      await sendToFriend(said);
+      return;
+    }
     const bot = reply(said, chat());
     const meId = nextId.current++;
     const botId = nextId.current++;
@@ -274,30 +314,65 @@ function ConversationMode() {
     setMessages(firstMessage());
   };
 
+  const pickPartner = (code: string | null) => {
+    void stopAll();
+    setHint(null);
+    if (code) friends.open(code);
+    else friends.close();
+  };
+
   const listening = dictation.listening;
+  const unreadOthers = friends.unread.filter((c) => c !== friendChat?.code).length;
 
   return (
     <View style={{ flex: 1 }}>
       <View style={styles.chatTools}>
+        <Pressable onPress={() => setPicking(true)} hitSlop={8} style={[styles.chip, styles.partnerChip]}>
+          <Text style={styles.chipText}>{friendChat ? '👤' : '🤖'}</Text>
+          <Text style={[styles.chipText, { color: colors.text }]} numberOfLines={1}>
+            {partnerName}
+          </Text>
+          <Ionicons name="chevron-down" size={14} color={colors.textMuted} />
+          {unreadOthers > 0 && <View style={styles.unreadDot} />}
+        </Pressable>
+        <View style={{ flex: 1 }} />
         <Pressable onPress={() => setShowPt((v) => !v)} hitSlop={8} style={styles.chip}>
           <Ionicons name={showPt ? 'eye' : 'eye-off'} size={14} color={colors.textMuted} />
           <Text style={styles.chipText}>Tradução</Text>
         </Pressable>
-        <Pressable onPress={restart} hitSlop={8} style={styles.chip}>
-          <Ionicons name="refresh" size={14} color={colors.textMuted} />
-          <Text style={styles.chipText}>Nova conversa</Text>
-        </Pressable>
+        {!friendChat && (
+          <Pressable onPress={restart} hitSlop={8} style={styles.chip}>
+            <Ionicons name="refresh" size={14} color={colors.textMuted} />
+            <Text style={styles.chipText}>Nova conversa</Text>
+          </Pressable>
+        )}
       </View>
+
+      <FriendsSheet
+        visible={picking}
+        onClose={() => setPicking(false)}
+        api={friends}
+        active={friendChat?.code ?? null}
+        onPick={pickPartner}
+      />
 
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={styles.chat}
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
       >
+        {friendChat?.loading && <ActivityIndicator color={colors.primary} />}
+        {!!friendChat?.error && <Text style={styles.muted}>⚠️ Sem conexão: {friendChat.error}</Text>}
+        {friendChat && !friendChat.loading && !friendChat.error && messages.length === 0 && (
+          <Text style={[styles.muted, { textAlign: 'center' }]}>
+            Comece a conversa com {partnerName}! Fale em inglês ou use “Como se diz?”: toda mensagem chega em inglês com a
+            tradução em português.
+          </Text>
+        )}
         {messages.map((m) =>
           m.who === 'bot' ? (
             <View key={m.id} style={[styles.bubble, styles.bubbleLeft]}>
-              <Text style={styles.botName}>🤖 Loop</Text>
+              <Text style={styles.botName}>{friendChat ? `👤 ${partnerName}` : '🤖 Loop'}</Text>
               <Text style={styles.bubbleText} selectable>
                 {m.text}
               </Text>
@@ -315,6 +390,7 @@ function ConversationMode() {
             <View key={m.id} style={{ alignSelf: 'flex-end', maxWidth: '85%', gap: 4 }}>
               <View style={[styles.bubble, styles.bubbleRight, { maxWidth: '100%' }]}>
                 <Text style={styles.bubbleText}>{m.text}</Text>
+                {friendChat && showPt && !!m.pt && <Text style={styles.bubblePt}>{m.pt}</Text>}
               </View>
               {!!m.tip && <Text style={styles.tip}>💡 {m.tip}</Text>}
             </View>
@@ -348,6 +424,17 @@ function ConversationMode() {
                     <Ionicons name="close" size={20} color={colors.textMuted} />
                   </Pressable>
                 </View>
+                {/* With a friend: send the English sentence as it is (both see EN + PT). */}
+                {friendChat && (
+                  <Button
+                    label={sending ? 'Enviando…' : `Enviar para ${partnerName}`}
+                    icon="send"
+                    disabled={sending}
+                    onPress={async () => {
+                      if (await sendToFriend(hint.en, hint.pt)) setHint(null);
+                    }}
+                  />
+                )}
               </>
             )
           )}
@@ -370,11 +457,11 @@ function ConversationMode() {
         </Pressable>
         <Pressable
           onPress={talk}
-          disabled={listening === 'pt' || helping}
+          disabled={listening === 'pt' || helping || sending}
           style={({ pressed }) => [
             styles.talkButton,
             listening === 'en' && { backgroundColor: colors.danger },
-            { opacity: listening === 'pt' || helping ? 0.4 : pressed ? 0.8 : 1 },
+            { opacity: listening === 'pt' || helping || sending ? 0.4 : pressed ? 0.8 : 1 },
           ]}
         >
           <Ionicons name={listening === 'en' ? 'stop' : 'mic'} size={26} color="#fff" />
@@ -407,7 +494,7 @@ const styles = StyleSheet.create({
   bubbleText: { color: colors.text, fontSize: 17, fontWeight: '600', lineHeight: 24 },
   bubblePt: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
   tip: { color: colors.accent, fontSize: 13, lineHeight: 18, textAlign: 'right' },
-  chatTools: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  chatTools: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -418,6 +505,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceAlt,
   },
   chipText: { color: colors.textMuted, fontSize: 12, fontWeight: '700' },
+  partnerChip: { maxWidth: 160, borderWidth: 1, borderColor: colors.primary },
+  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.danger },
   hint: {
     marginHorizontal: spacing.lg,
     padding: spacing.md,
