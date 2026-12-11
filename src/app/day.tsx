@@ -93,7 +93,7 @@ export default function DayScreen() {
                 {/* Quick check in the translator; back returns to this day. */}
                 <TranslatorButton />
               </View>
-              {done && <Text style={styles.doneNote}>✓ Lição concluída. Refazer dá XP extra.</Text>}
+              {done && <Text style={styles.doneNote}>✓ Lição concluída. Refazer é só revisão (não dá XP).</Text>}
             </View>
           )}
 

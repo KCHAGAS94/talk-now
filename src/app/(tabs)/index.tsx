@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { useMemo, useRef } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { levelColor } from '@/components/ui';
 import { stageKey, type Stage } from '@/lib/course';
-import { computeStreaks } from '@/lib/db';
+import { computeStreaks, localDay } from '@/lib/db';
 import { usePhrases } from '@/lib/PhrasesContext';
 import { colors, radius, spacing } from '@/lib/theme';
 import { LEVELS, MAX_LEVEL } from '@/lib/types';
@@ -17,7 +17,9 @@ const NODE = 72;
 export default function PathScreen() {
   const { progress, xp, practiceDays } = usePhrases();
   const { days, current, isDone, isUnlocked, doneCount, stages, ownPhrases } = progress;
-  const streak = useMemo(() => computeStreaks(practiceDays).current, [practiceDays]);
+  // The streak counts back from *today*: recompute when the date changes while the app stays open.
+  const today = useToday();
+  const streak = useMemo(() => computeStreaks(practiceDays, today).current, [practiceDays, today]);
 
   const scrollRef = useRef<ScrollViewInstance>(null);
   const scrolledTo = useRef<string | null>(null);
@@ -57,7 +59,7 @@ export default function PathScreen() {
   return (
     <View style={{ flex: 1 }}>
       <View style={styles.topBar}>
-        <TopStat icon="flame" color={streak > 0 ? colors.warning : colors.textFaint} value={String(streak)} label="dias" />
+        <TopStat icon="flame" color={streak > 0 ? colors.warning : colors.textFaint} value={String(streak)} label={streak === 1 ? 'dia seguido' : 'dias seguidos'} />
         <TopStat icon="flash" color={colors.accent} value={String(xp)} label="XP" />
         <TopStat icon="trophy" color={colors.success} value={`${doneCount}/${stages.length}`} label="lições" />
       </View>
@@ -160,6 +162,19 @@ export default function PathScreen() {
       </ScrollView>
     </View>
   );
+}
+
+/** Today's date (YYYY-MM-DD), refreshed when the app comes back and when this tab gets focus. */
+function useToday(): string {
+  const [today, setToday] = useState(localDay);
+  useFocusEffect(useCallback(() => setToday(localDay()), []));
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') setToday(localDay());
+    });
+    return () => sub.remove();
+  }, []);
+  return today;
 }
 
 function TopStat({ icon, color, value, label }: { icon: 'flame' | 'flash' | 'trophy'; color: string; value: string; label: string }) {

@@ -227,12 +227,17 @@ export async function getPracticeDays(): Promise<string[]> {
   return rows.map((r) => r.day);
 }
 
-export function computeStreaks(days: string[]): { current: number; best: number } {
+/** `today` (YYYY-MM-DD) defaults to the current date; pass it to recompute when the date changes. */
+export function computeStreaks(days: string[], today?: string): { current: number; best: number } {
   const set = new Set(days);
   const prev = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
 
   // Current streak: counts back from today; if today has no practice yet, from yesterday.
   let cursor = new Date();
+  if (today) {
+    const [y, m, d] = today.split('-').map(Number);
+    cursor = new Date(y, m - 1, d);
+  }
   if (!set.has(localDay(cursor))) cursor = prev(cursor);
   let current = 0;
   while (set.has(localDay(cursor))) {

@@ -86,8 +86,8 @@ export function practicePhrases(progress: CourseProgress, includeCurrentDay = fa
   return [...fromCourse, ...progress.ownPhrases];
 }
 
-/** XP for finishing a lesson. */
+/** XP for finishing a lesson: only the first time; redoing a day is review, worth no XP. */
 export function lessonXp(firstTime: boolean, mistakes: number): number {
-  if (!firstTime) return 5;
+  if (!firstTime) return 0;
   return mistakes === 0 ? 15 : 10;
 }

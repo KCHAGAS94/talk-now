@@ -90,7 +90,7 @@ export default function LessonScreen() {
     stopAll();
     const firstTime = !progress.isDone(stage);
     const xp = lessonXp(firstTime, finalMistakes);
-    let message = 'Lição revisada. Mandou bem!';
+    let message = 'Lição revisada. Mandou bem! (XP só na primeira vez que conclui o dia.)';
     if (firstTime) {
       const i = progress.stages.findIndex((s) => stageKey(s) === stageKey(stage));
       const next = progress.stages[i + 1];
