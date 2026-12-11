@@ -173,6 +173,11 @@ export async function updatePhrase(id: string, p: NewPhrase): Promise<void> {
   );
 }
 
+export async function setPhraseNote(id: string, note: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('UPDATE phrases SET note = ? WHERE id = ?', note.trim(), id);
+}
+
 export async function deletePhrase(id: string): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM phrases WHERE id = ?', id);

@@ -21,6 +21,8 @@ type Ctx = {
   reload: () => Promise<void>;
   addPhrases: (items: NewPhrase[]) => Promise<{ added: number; skipped: number }>;
   updatePhrase: (id: string, p: NewPhrase) => Promise<void>;
+  /** Saves only the phrase's own note (separate from the lesson day's notes). */
+  savePhraseNote: (id: string, note: string) => Promise<void>;
   deletePhrase: (id: string) => Promise<void>;
   attachRecording: (id: string, tempUri: string) => Promise<void>;
   changeMastery: (id: string, delta: number) => Promise<void>;
@@ -97,6 +99,12 @@ export function PhrasesProvider({ children }: { children: ReactNode }) {
     [reload],
   );
 
+  // Autosaved while typing: patches the one phrase instead of reloading everything.
+  const savePhraseNote = useCallback(async (id: string, note: string) => {
+    await db.setPhraseNote(id, note);
+    setPhrases((ps) => ps.map((p) => (p.id === id ? { ...p, note: note.trim() } : p)));
+  }, []);
+
   const deletePhrase = useCallback(
     async (id: string) => {
       const old = phrases.find((p) => p.id === id);
@@ -165,6 +173,7 @@ export function PhrasesProvider({ children }: { children: ReactNode }) {
       reload,
       addPhrases,
       updatePhrase,
+      savePhraseNote,
       deletePhrase,
       attachRecording,
       changeMastery,
@@ -187,6 +196,7 @@ export function PhrasesProvider({ children }: { children: ReactNode }) {
       reload,
       addPhrases,
       updatePhrase,
+      savePhraseNote,
       deletePhrase,
       attachRecording,
       changeMastery,

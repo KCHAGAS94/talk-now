@@ -9,30 +9,44 @@ import { Card } from './ui';
 
 const SAVE_DELAY_MS = 700;
 
-/** Free-text notes for one lesson day, saved automatically while typing. */
-export function DayNotes({
-  level,
-  day,
-  onFocus,
-  onClose,
-  autoFocus,
-}: {
-  level: number;
-  day: number;
+type PanelProps = {
+  /** Identifies what is being edited; a new key reloads the text. */
+  storeKey: string;
+  load: () => Promise<string>;
+  save: (text: string) => Promise<void>;
+  title?: string;
+  placeholder?: string;
   onFocus?: () => void;
   /** Shows a close (✕) button in the header. */
   onClose?: () => void;
   autoFocus?: boolean;
-}) {
+};
+
+/** Free-text notes panel, saved automatically while typing. Where they are stored is up to `load`/`save`. */
+export function NotesPanel({
+  storeKey,
+  load,
+  save,
+  title = 'Minhas anotações',
+  placeholder,
+  onFocus,
+  onClose,
+  autoFocus,
+}: PanelProps) {
   const [text, setText] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<'idle' | 'pending' | 'saved'>('idle');
   const pending = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Latest functions without making the effects depend on them (callers pass inline lambdas).
+  const io = useRef({ load, save });
+  useEffect(() => {
+    io.current = { load, save };
+  }, [load, save]);
 
   useEffect(() => {
     let alive = true;
-    getNote(level, day).then((t) => {
+    io.current.load().then((t) => {
       if (!alive) return;
       setText(t);
       setLoaded(true);
@@ -40,15 +54,15 @@ export function DayNotes({
     return () => {
       alive = false;
     };
-  }, [level, day]);
+  }, [storeKey]);
 
-  // Saves whatever is still waiting when the screen closes.
+  // Saves whatever is still waiting when the panel closes.
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
-      if (pending.current !== null) saveNote(level, day, pending.current);
+      if (pending.current !== null) void io.current.save(pending.current);
     },
-    [level, day],
+    [storeKey],
   );
 
   const flush = async () => {
@@ -57,7 +71,7 @@ export function DayNotes({
     const value = pending.current;
     if (value === null) return;
     pending.current = null;
-    await saveNote(level, day, value);
+    await io.current.save(value);
     setStatus('saved');
   };
 
@@ -73,7 +87,7 @@ export function DayNotes({
     <Card style={{ gap: spacing.sm }}>
       <View style={styles.header}>
         <Ionicons name="create-outline" size={18} color={colors.accent} />
-        <Text style={styles.title}>Minhas anotações</Text>
+        <Text style={styles.title}>{title}</Text>
         <Text style={styles.status}>{status === 'pending' ? 'Salvando…' : status === 'saved' ? '✓ Salvo' : ''}</Text>
         {onClose && (
           <Pressable
@@ -98,13 +112,30 @@ export function DayNotes({
           multiline
           // Fixed height + internal scroll: the box never grows under the keyboard.
           scrollEnabled
-          placeholder="Anote o que aprendeu hoje: palavras novas, dúvidas, dicas de pronúncia…"
+          placeholder={placeholder}
           placeholderTextColor={colors.textFaint}
           style={[inputStyle, styles.input]}
           textAlignVertical="top"
         />
       )}
     </Card>
+  );
+}
+
+/** Notes for one lesson day. */
+export function DayNotes({
+  level,
+  day,
+  ...rest
+}: { level: number; day: number } & Pick<PanelProps, 'onFocus' | 'onClose' | 'autoFocus'>) {
+  return (
+    <NotesPanel
+      storeKey={`day-${level}-${day}`}
+      load={() => getNote(level, day)}
+      save={(t) => saveNote(level, day, t)}
+      placeholder="Anote o que aprendeu hoje: palavras novas, dúvidas, dicas de pronúncia…"
+      {...rest}
+    />
   );
 }
 

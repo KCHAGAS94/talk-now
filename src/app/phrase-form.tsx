@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { NotesPanel } from '@/components/DayNotes';
 import { TranslatorButton } from '@/components/TranslatorButton';
 import { Button, SectionLabel } from '@/components/ui';
 import { speak } from '@/lib/audio';
@@ -12,13 +13,16 @@ import { DEFAULT_CATEGORY } from '@/lib/types';
 
 export default function PhraseFormScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { phrases, addPhrases, updatePhrase, deletePhrase } = usePhrases();
+  const { phrases, addPhrases, updatePhrase, savePhraseNote, deletePhrase } = usePhrases();
   const existing = id ? phrases.find((p) => p.id === id) : undefined;
 
   const [english, setEnglish] = useState(existing?.english ?? '');
   const [phonetic, setPhonetic] = useState(existing?.phonetic ?? '');
   const [portuguese, setPortuguese] = useState(existing?.portuguese ?? '');
-  const [note, setNote] = useState(existing?.note ?? '');
+  // New phrase: the note waits here until "Adicionar frase". Existing phrase: it autosaves.
+  const newNote = useRef('');
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [panelHeight, setPanelHeight] = useState(0);
   const category = existing?.category ?? DEFAULT_CATEGORY;
   const [saving, setSaving] = useState(false);
 
@@ -28,7 +32,8 @@ export default function PhraseFormScreen() {
     if (!canSave) return;
     setSaving(true);
     try {
-      const data = { english, phonetic, portuguese, category, note };
+      // The note of an existing phrase is saved by the notes panel itself.
+      const data = { english, phonetic, portuguese, category, ...(existing ? {} : { note: newNote.current }) };
       if (existing) {
         await updatePhrase(existing.id, data);
       } else {
@@ -61,8 +66,30 @@ export default function PhraseFormScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen options={{ title: existing ? 'Editar frase' : 'Nova frase' }} />
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <Stack.Screen
+        options={{
+          title: existing ? 'Editar frase' : 'Nova frase',
+          // Same notes icon as the lesson day, but this note belongs only to the phrase.
+          headerRight: () => (
+            <Pressable
+              onPress={() => setNotesOpen((o) => !o)}
+              hitSlop={12}
+              accessibilityLabel={notesOpen ? 'Fechar anotação da frase' : 'Anotação da frase'}
+              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            >
+              <Ionicons
+                name={notesOpen ? 'create' : 'create-outline'}
+                size={24}
+                color={notesOpen ? colors.accent : colors.text}
+              />
+            </Pressable>
+          ),
+        }}
+      />
+      <ScrollView
+        contentContainerStyle={[styles.container, notesOpen && panelHeight > 0 && { paddingTop: panelHeight + spacing.md * 2 }]}
+        keyboardShouldPersistTaps="handled"
+      >
         <Field label="Inglês *" value={english} onChangeText={setEnglish} placeholder="I wake up early every day" autoCapitalize="sentences" />
         {english.trim().length > 0 && (
           <Button label="Ouvir pronúncia" icon="volume-high" variant="ghost" onPress={() => speak(english)} />
@@ -79,21 +106,6 @@ export default function PhraseFormScreen() {
           </View>
         </View>
 
-        {/* Only about this phrase: the lesson day has its own, separate notes. */}
-        <View>
-          <SectionLabel>Anotação desta frase</SectionLabel>
-          <TextInput
-            value={note}
-            onChangeText={setNote}
-            placeholder="Dicas, exemplos, quando usar…"
-            placeholderTextColor={colors.textFaint}
-            autoCapitalize="sentences"
-            multiline
-            textAlignVertical="top"
-            style={[styles.input, styles.note]}
-          />
-        </View>
-
         <View style={styles.saveRow}>
           <Button
             label={existing ? 'Salvar alterações' : 'Adicionar frase'}
@@ -107,6 +119,27 @@ export default function PhraseFormScreen() {
         </View>
         {existing && <Button label="Excluir frase" icon="trash" variant="danger" onPress={confirmDelete} />}
       </ScrollView>
+
+      {/* Same floating panel as the lesson day's notes; saved separately, on the phrase. */}
+      {notesOpen && (
+        <>
+          <View style={styles.backdrop} />
+          <View style={styles.notesPanel} onLayout={(e) => setPanelHeight(e.nativeEvent.layout.height)}>
+            <NotesPanel
+              storeKey={existing ? `phrase-${existing.id}` : 'phrase-new'}
+              load={async () => (existing ? existing.note : newNote.current)}
+              save={async (t) => {
+                if (existing) await savePhraseNote(existing.id, t);
+                else newNote.current = t;
+              }}
+              title="Anotação da frase"
+              placeholder="Dicas, exemplos, quando usar esta frase…"
+              onClose={() => setNotesOpen(false)}
+              autoFocus
+            />
+          </View>
+        </>
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -144,7 +177,30 @@ function Field({
 const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 48 },
   input: inputStyle,
-  note: { minHeight: 110, lineHeight: 22 },
+  // Visual dim only: touches pass through, so the form behind still scrolls.
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    zIndex: 10,
+    elevation: 10,
+    pointerEvents: 'none',
+  },
+  notesPanel: {
+    position: 'absolute',
+    top: spacing.md,
+    left: spacing.lg,
+    right: spacing.lg,
+    zIndex: 11,
+    elevation: 11,
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+  },
   saveRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch' },
   locked: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: 0.7 },
   lockedText: { color: colors.text, fontSize: 16 },
