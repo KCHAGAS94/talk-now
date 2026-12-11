@@ -190,7 +190,7 @@ export default function LessonScreen() {
               phrase={live!}
               level={level}
               onReady={() => setReady(true)}
-              onRecorded={(uri) => attachRecording(step.phrase.id, uri)}
+              onRecorded={(uri, heard) => attachRecording(step.phrase.id, uri, heard)}
             />
           ) : (
             <Exercise key={step.key} phrase={live!} all={all} onAnswered={onAnswered} />

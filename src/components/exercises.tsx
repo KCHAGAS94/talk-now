@@ -5,9 +5,11 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { playFile, resolveAudio, speak, stopAll } from '@/lib/audio';
 import { colors, inputStyle, radius, spacing } from '@/lib/theme';
 import { visibleParts, type Phrase } from '@/lib/types';
+import { useSpeechRecorder } from '@/lib/useSpeechRecorder';
 import { useVoiceRecorder } from '@/lib/useVoiceRecorder';
 import { checkAnswer, normalizeWord, tokenize, type CheckResult, type Segment } from '@/lib/validator';
 
+import { HeardText } from './HeardText';
 import { NativeButton } from './NativeButton';
 import { PhraseText } from './PhraseText';
 import { Button, IconButton } from './ui';
@@ -319,12 +321,13 @@ export function PresentStep({
   phrase: Phrase;
   level: number;
   onReady: () => void;
-  /** Saves a new recording of the user's voice for this phrase. */
-  onRecorded: (tempUri: string) => void;
+  /** Saves a new recording of the user's voice for this phrase, with the recognized text when available. */
+  onRecorded: (tempUri: string, heard: string | null) => void;
 }) {
   const vis = visibleParts(level);
   const [revealed, setRevealed] = useState(false);
-  const recorder = useVoiceRecorder();
+  // Records and transcribes; the text shows below (green = right, red = different).
+  const recorder = useSpeechRecorder((_key, uri, heard) => onRecorded(uri, heard));
   const show = revealed ? { english: true, phonetic: true, portuguese: true } : vis;
   const hidesSomething = !vis.english || !vis.phonetic || !vis.portuguese;
 
@@ -339,12 +342,8 @@ export function PresentStep({
   }, []);
 
   const toggleRecord = async () => {
-    if (recorder.isRecording) {
-      const uri = await recorder.stop();
-      if (uri) onRecorded(uri);
-    } else {
-      await recorder.start(phrase.id);
-    }
+    if (recorder.isRecording) await recorder.stop();
+    else await recorder.start(phrase.id);
   };
 
   return (
@@ -379,6 +378,7 @@ export function PresentStep({
           {recorder.isRecording ? '■  Parar e salvar' : resolveAudio(phrase.audioUri) ? '●  Regravar minha voz' : '●  Gravar minha voz'}
         </Text>
       </Pressable>
+      {!!phrase.heard && !recorder.isRecording && <HeardText heard={phrase.heard} english={phrase.english} />}
     </View>
   );
 }
