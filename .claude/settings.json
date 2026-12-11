@@ -33,7 +33,9 @@
       "Skill(claude-api)",
       "Bash(node --experimental-strip-types \"C:/Users/almox/AppData/Local/Temp/claude/s/899236680171/scratchpad/m.mts\")",
       "Bash(node --experimental-strip-types \"C:/Users/almox/AppData/Local/Temp/claude/s/899236680171/scratchpad/p.mts\")",
-      "Bash(curl -s -w \"\\\\nHTTP %{http_code}\\\\n\" \"https://rrjreklzcpwdrzifdjyx.supabase.co/storage/v1/object/public/voices/teste-inexistente.wav\")"
+      "Bash(curl -s -w \"\\\\nHTTP %{http_code}\\\\n\" \"https://rrjreklzcpwdrzifdjyx.supabase.co/storage/v1/object/public/voices/teste-inexistente.wav\")",
+      "Bash(sed -i 's/r.tip??..\\);}/r.tip??\"\", \"missing:\", r.missing?.join\\(\",\"\\)\\);}/' \"C:/Users/almox/AppData/Local/Temp/claude/s/899236680171/scratchpad/m2.mts\")",
+      "Bash(node --experimental-strip-types \"C:/Users/almox/AppData/Local/Temp/claude/s/899236680171/scratchpad/m2.mts\")"
     ]
   }
 }
