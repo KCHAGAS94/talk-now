@@ -21,6 +21,9 @@ export default function DayScreen() {
   const insets = useSafeAreaInsets();
   const keyboardOpen = useKeyboardOpen();
   const [notesOpen, setNotesOpen] = useState(false);
+  // Height of the floating notes panel: the list gets this much extra top space while
+  // notes are open, so even the first phrase can be scrolled out from under the panel.
+  const [panelHeight, setPanelHeight] = useState(0);
 
   const stage = { level, day };
   const phrases = progress.phrasesByDay.get(day) ?? [];
@@ -55,7 +58,10 @@ export default function DayScreen() {
       ) : (
         // "padding" on Android too: with edge-to-edge the window no longer resizes for the keyboard.
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-          <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={[styles.container, notesOpen && panelHeight > 0 && { paddingTop: panelHeight + spacing.md * 2 }]}
+            keyboardShouldPersistTaps="handled"
+          >
             <Card style={{ gap: spacing.xs, borderColor: c }}>
               <Text style={[styles.levelName, { color: c }]}>
                 {info.short} · {info.name}
@@ -89,12 +95,9 @@ export default function DayScreen() {
               Pinned to the top so the keyboard never covers it. */}
           {notesOpen && (
             <>
-              <Pressable
-                style={styles.backdrop}
-                onPress={() => setNotesOpen(false)}
-                accessibilityLabel="Fechar anotações"
-              />
-              <View style={styles.notesPanel}>
+              {/* Visual dim only: touches pass through, so the phrases behind still scroll. */}
+              <View style={styles.backdrop} />
+              <View style={styles.notesPanel} onLayout={(e) => setPanelHeight(e.nativeEvent.layout.height)}>
                 <DayNotes level={level} day={day} onClose={() => setNotesOpen(false)} autoFocus />
               </View>
             </>
@@ -124,7 +127,17 @@ const styles = StyleSheet.create({
   goal: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
   footer: { padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border, gap: spacing.sm, backgroundColor: colors.bg },
   doneNote: { color: colors.success, textAlign: 'center', fontSize: 13, fontWeight: '700' },
-  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)', zIndex: 10, elevation: 10 },
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    zIndex: 10,
+    elevation: 10,
+    pointerEvents: 'none',
+  },
   notesPanel: {
     position: 'absolute',
     top: spacing.md,
