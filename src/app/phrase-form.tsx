@@ -17,6 +17,7 @@ export default function PhraseFormScreen() {
   const [english, setEnglish] = useState(existing?.english ?? '');
   const [phonetic, setPhonetic] = useState(existing?.phonetic ?? '');
   const [portuguese, setPortuguese] = useState(existing?.portuguese ?? '');
+  const [note, setNote] = useState(existing?.note ?? '');
   const category = existing?.category ?? DEFAULT_CATEGORY;
   const [saving, setSaving] = useState(false);
 
@@ -26,7 +27,7 @@ export default function PhraseFormScreen() {
     if (!canSave) return;
     setSaving(true);
     try {
-      const data = { english, phonetic, portuguese, category };
+      const data = { english, phonetic, portuguese, category, note };
       if (existing) {
         await updatePhrase(existing.id, data);
       } else {
@@ -77,6 +78,21 @@ export default function PhraseFormScreen() {
           </View>
         </View>
 
+        {/* Only about this phrase: the lesson day has its own, separate notes. */}
+        <View>
+          <SectionLabel>Anotação desta frase</SectionLabel>
+          <TextInput
+            value={note}
+            onChangeText={setNote}
+            placeholder="Dicas, exemplos, quando usar…"
+            placeholderTextColor={colors.textFaint}
+            autoCapitalize="sentences"
+            multiline
+            textAlignVertical="top"
+            style={[styles.input, styles.note]}
+          />
+        </View>
+
         <Button label={existing ? 'Salvar alterações' : 'Adicionar frase'} icon="checkmark" onPress={save} disabled={!canSave} />
         {existing && <Button label="Excluir frase" icon="trash" variant="danger" onPress={confirmDelete} />}
       </ScrollView>
@@ -117,6 +133,7 @@ function Field({
 const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 48 },
   input: inputStyle,
+  note: { minHeight: 110, lineHeight: 22 },
   locked: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: 0.7 },
   lockedText: { color: colors.text, fontSize: 16 },
 });

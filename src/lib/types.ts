@@ -17,6 +17,8 @@ export type Phrase = {
    * (see course.ts); the column is kept so old databases and backups still load.
    */
   level: number;
+  /** The user's own note about this phrase (separate from the lesson day's notes). */
+  note: string;
   createdAt: number;
 };
 
@@ -25,6 +27,7 @@ export type NewPhrase = {
   portuguese: string;
   phonetic?: string;
   category?: string;
+  note?: string;
   /** Only set when restoring a backup. */
   masteryLevel?: number;
   level?: number;

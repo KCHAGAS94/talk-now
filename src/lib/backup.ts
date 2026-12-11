@@ -73,6 +73,7 @@ export function parseImport(text: string, defaultCategory: string): ParseResult 
       portuguese,
       phonetic: pick(o, 'phonetic', 'ph', 'pronunciation'),
       category: pick(o, 'category', 'bloco', 'block') || defaultCategory,
+      note: pick(o, 'note', 'notes'),
       masteryLevel: typeof o.masteryLevel === 'number' ? o.masteryLevel : undefined,
       level: typeof o.level === 'number' ? o.level : undefined,
     });
@@ -108,11 +109,12 @@ export async function exportBackup(phrases: Phrase[], practiceDays: string[], le
     lessons: lessons.map(({ level, day }) => ({ level, day })),
     xp,
     notes: await getAllNotes(),
-    phrases: phrases.map(({ english, phonetic, portuguese, category, masteryLevel, level, createdAt }) => ({
+    phrases: phrases.map(({ english, phonetic, portuguese, category, note, masteryLevel, level, createdAt }) => ({
       english,
       phonetic,
       portuguese,
       category,
+      ...(note ? { note } : {}),
       level,
       masteryLevel,
       createdAt,

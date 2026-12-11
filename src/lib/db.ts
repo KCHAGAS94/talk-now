@@ -46,6 +46,10 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
       if (!cols.some((c) => c.name === 'level')) {
         await db.execAsync('ALTER TABLE phrases ADD COLUMN level INTEGER NOT NULL DEFAULT 1');
       }
+      // v3: a note per phrase.
+      if (!cols.some((c) => c.name === 'note')) {
+        await db.execAsync("ALTER TABLE phrases ADD COLUMN note TEXT NOT NULL DEFAULT ''");
+      }
       return db;
     })();
   }
@@ -69,6 +73,7 @@ function clean(p: NewPhrase) {
     portuguese: p.portuguese.trim(),
     phonetic: (p.phonetic ?? '').trim(),
     category: (p.category ?? '').trim() || DEFAULT_CATEGORY,
+    note: (p.note ?? '').trim(),
     masteryLevel: Math.max(0, Math.min(MAX_MASTERY, Math.round(Number(p.masteryLevel) || 0))),
     level: clampLevel(p.level),
   };
@@ -101,12 +106,13 @@ export async function insertPhrases(items: NewPhrase[]): Promise<{ added: number
       }
       // Later items get slightly later timestamps so a batch keeps its order.
       await db.runAsync(
-        'INSERT INTO phrases (id, english, phonetic, portuguese, category, audioUri, masteryLevel, level, createdAt) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
+        'INSERT INTO phrases (id, english, phonetic, portuguese, category, note, audioUri, masteryLevel, level, createdAt) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)',
         newId(),
         p.english,
         p.phonetic,
         p.portuguese,
         p.category,
+        p.note,
         p.masteryLevel,
         p.level,
         // Later items get earlier timestamps; the list shows newest first, so
@@ -156,11 +162,12 @@ export async function updatePhrase(id: string, p: NewPhrase): Promise<void> {
   const db = await getDb();
   const c = clean(p);
   await db.runAsync(
-    'UPDATE phrases SET english = ?, phonetic = ?, portuguese = ?, category = ?, level = COALESCE(?, level) WHERE id = ?',
+    'UPDATE phrases SET english = ?, phonetic = ?, portuguese = ?, category = ?, note = COALESCE(?, note), level = COALESCE(?, level) WHERE id = ?',
     c.english,
     c.phonetic,
     c.portuguese,
     c.category,
+    p.note === undefined ? null : c.note,
     p.level === undefined ? null : c.level,
     id,
   );

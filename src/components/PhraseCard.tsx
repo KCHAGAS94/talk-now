@@ -74,6 +74,13 @@ function PhraseCardBase({
         )}
       </Pressable>
 
+      {!!phrase.note && (
+        <View style={styles.note}>
+          <Ionicons name="create-outline" size={16} color={colors.accent} style={{ marginTop: 2 }} />
+          <Text style={styles.noteText}>{phrase.note}</Text>
+        </View>
+      )}
+
       {hidesSomething && (
         <Text style={styles.reveal} onPress={() => setRevealed((r) => !r)}>
           {revealed ? 'Ocultar' : 'Revelar'}
@@ -126,4 +133,12 @@ const styles = StyleSheet.create({
   listenOnly: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   listenOnlyText: { color: colors.textMuted, fontSize: 16, fontWeight: '600' },
   actions: { flexDirection: 'row', gap: spacing.sm },
+  note: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    backgroundColor: colors.bg,
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+  noteText: { color: colors.textMuted, fontSize: 14, lineHeight: 20, flex: 1 },
 });
