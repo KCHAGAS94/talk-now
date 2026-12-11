@@ -233,8 +233,8 @@ type ChatMsg = {
   audio?: string;
 };
 
-/** A voice message recorded for a friend, waiting to be sent. */
-type Draft = { uri: string; text: string; phonetic: string };
+/** A voice message recorded for a friend, waiting to be sent. `pt` is undefined while translating. */
+type Draft = { uri: string; text: string; phonetic: string; pt?: string };
 
 const firstMessage = (): ChatMsg[] => [{ id: 0, who: 'bot', text: GREETING, pt: GREETING_PT }];
 
@@ -250,7 +250,12 @@ function ConversationMode() {
     useCallback(
       (_key: string, uri: string, heard: string | null) => {
         const text = heard ?? '';
-        setDraft({ uri, text, phonetic: text ? phoneticFor(text, phoneticDict) : '' });
+        setDraft({ uri, text, phonetic: text ? phoneticFor(text, phoneticDict) : '', pt: text ? undefined : '' });
+        if (!text) return;
+        // Portuguese line shows up a moment later (offline translator).
+        translate(text, 'en', 'pt')
+          .catch(() => '')
+          .then((pt) => setDraft((d) => (d && d.uri === uri ? { ...d, pt } : d)));
       },
       [phoneticDict],
     ),
@@ -258,7 +263,8 @@ function ConversationMode() {
   // Loop talks with what the user already learned: unlocked course days + "Minhas frases".
   const vocab = useMemo(() => buildVocab(practicePhrases(progress, true)), [progress]);
   const [botMessages, setBotMessages] = useState<ChatMsg[]>(firstMessage);
-  const [showPt, setShowPt] = useState(true);
+  // false = each translation hides behind "Revelar"; the eye at the top shows them all.
+  const [showPt, setShowPt] = useState(false);
   const [hint, setHint] = useState<{ pt: string; en: string } | null>(null);
   const [helping, setHelping] = useState(false);
   const [sending, setSending] = useState(false);
@@ -363,7 +369,8 @@ function ConversationMode() {
 
   const sendDraft = async () => {
     if (!draft?.text) return;
-    if (await sendToFriend(draft.text, undefined, draft.uri)) setDraft(null);
+    // Reuse the translation already shown (undefined = still translating: sendToFriend translates).
+    if (await sendToFriend(draft.text, draft.pt || undefined, draft.uri)) setDraft(null);
   };
 
   const restart = () => {
@@ -438,7 +445,7 @@ function ConversationMode() {
               <Text style={styles.bubbleText} selectable>
                 {m.text}
               </Text>
-              {showPt && !!m.pt && <Text style={styles.bubblePt}>{m.pt}</Text>}
+              <RevealPt pt={m.pt} showAll={showPt} />
               {!!m.source && <Text style={styles.source}>📚 Do seu vocabulário · {m.source}</Text>}
               <PlayIcon audio={m.audio} text={m.text} />
             </View>
@@ -447,7 +454,7 @@ function ConversationMode() {
               <View style={[styles.bubble, styles.bubbleRight, { maxWidth: '100%' }]}>
                 {friendChat && !!m.phonetic && <Text style={styles.phonetic}>({m.phonetic})</Text>}
                 <Text style={styles.bubbleText}>{m.text}</Text>
-                {friendChat && showPt && !!m.pt && <Text style={styles.bubblePt}>{m.pt}</Text>}
+                {friendChat && <RevealPt pt={m.pt} showAll={showPt} />}
                 {friendChat && <PlayIcon audio={m.audio} text={m.text} />}
               </View>
               {!!m.tip && <Text style={styles.tip}>💡 {m.tip}</Text>}
@@ -467,10 +474,17 @@ function ConversationMode() {
             <>
               <Text style={styles.muted}>O app entendeu:</Text>
               {!!draft.phonetic && <Text style={styles.phonetic}>({draft.phonetic})</Text>}
-              <Text style={[styles.hintEn, { color: colors.success }]}>✓ {draft.text}</Text>
+              <Text style={[styles.draftText, { color: colors.success }]} selectable>
+                ✓ {draft.text}
+              </Text>
+              {draft.pt === undefined ? (
+                <ActivityIndicator size="small" color={colors.textMuted} style={{ alignSelf: 'flex-start' }} />
+              ) : (
+                <RevealPt key={draft.uri} pt={draft.pt} showAll={showPt} />
+              )}
             </>
           ) : (
-            <Text style={[styles.hintEn, { color: colors.danger }]}>✗ O app não entendeu. Fale de novo, mais perto do microfone.</Text>
+            <Text style={[styles.draftText, { color: colors.danger }]}>✗ O app não entendeu. Fale de novo, mais perto do microfone.</Text>
           )}
           <View style={styles.draftRow}>
             <IconButton icon="play" label="Ouvir" onPress={() => playFile(draft.uri)} />
@@ -551,6 +565,24 @@ function ConversationMode() {
   );
 }
 
+/**
+ * Portuguese translation hidden behind "Revelar" (try to understand the English first).
+ * `showAll` (the "Tradução" eye at the top) shows every translation at once.
+ */
+function RevealPt({ pt, showAll }: { pt?: string; showAll: boolean }) {
+  const [open, setOpen] = useState(false);
+  if (!pt) return null;
+  if (showAll) return <Text style={styles.bubblePt}>{pt}</Text>;
+  return (
+    <>
+      {open && <Text style={styles.bubblePt}>{pt}</Text>}
+      <Text style={styles.reveal} onPress={() => setOpen((o) => !o)} suppressHighlighting>
+        {open ? 'Ocultar' : 'Revelar'}
+      </Text>
+    </>
+  );
+}
+
 /** Plays the person's own voice when there is one, otherwise the English voice reads the text. */
 function PlayIcon({ audio, text }: { audio?: string; text: string }) {
   return (
@@ -614,6 +646,8 @@ const styles = StyleSheet.create({
   hintEn: { flex: 1, color: colors.text, fontSize: 17, fontWeight: '800' },
   phonetic: { color: colors.accent, fontSize: 14, fontStyle: 'italic' },
   draftRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
+  draftText: { fontSize: 18, fontWeight: '800', lineHeight: 25 },
+  reveal: { color: colors.primary, fontSize: 13, fontWeight: '700', alignSelf: 'flex-start', paddingVertical: 2 },
   talkBar: { flexDirection: 'row', gap: spacing.md, padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border },
   talkButton: {
     flex: 1,
