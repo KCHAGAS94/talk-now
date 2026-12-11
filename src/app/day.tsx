@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DayNotes } from '@/components/DayNotes';
 import { PhraseCard } from '@/components/PhraseCard';
+import { TranslatorButton } from '@/components/TranslatorButton';
 import { Button, Card, EmptyState, levelColor } from '@/components/ui';
 import { usePhrases } from '@/lib/PhrasesContext';
 import { colors, spacing } from '@/lib/theme';
@@ -81,12 +82,17 @@ export default function DayScreen() {
               Bottom inset keeps the button above Android's navigation bar (edge-to-edge). */}
           {!keyboardOpen && (
             <View style={[styles.footer, { paddingBottom: spacing.lg + insets.bottom }]}>
-              <Button
-                label={done ? 'Refazer lição' : 'Começar lição'}
-                icon={done ? 'refresh' : 'play'}
-                disabled={phrases.length === 0}
-                onPress={() => router.push({ pathname: '/lesson', params: { level: String(level), day: String(day) } })}
-              />
+              <View style={styles.footerRow}>
+                <Button
+                  label={done ? 'Refazer lição' : 'Começar lição'}
+                  icon={done ? 'refresh' : 'play'}
+                  disabled={phrases.length === 0}
+                  onPress={() => router.push({ pathname: '/lesson', params: { level: String(level), day: String(day) } })}
+                  style={{ flex: 1 }}
+                />
+                {/* Quick check in the translator; back returns to this day. */}
+                <TranslatorButton />
+              </View>
               {done && <Text style={styles.doneNote}>✓ Lição concluída. Refazer dá XP extra.</Text>}
             </View>
           )}
@@ -126,6 +132,7 @@ const styles = StyleSheet.create({
   levelName: { fontSize: 17, fontWeight: '900' },
   goal: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
   footer: { padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border, gap: spacing.sm, backgroundColor: colors.bg },
+  footerRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch' },
   doneNote: { color: colors.success, textAlign: 'center', fontSize: 13, fontWeight: '700' },
   backdrop: {
     position: 'absolute',

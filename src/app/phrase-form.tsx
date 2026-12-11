@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { TranslatorButton } from '@/components/TranslatorButton';
 import { Button, SectionLabel } from '@/components/ui';
 import { speak } from '@/lib/audio';
 import { usePhrases } from '@/lib/PhrasesContext';
@@ -93,7 +94,17 @@ export default function PhraseFormScreen() {
           />
         </View>
 
-        <Button label={existing ? 'Salvar alterações' : 'Adicionar frase'} icon="checkmark" onPress={save} disabled={!canSave} />
+        <View style={styles.saveRow}>
+          <Button
+            label={existing ? 'Salvar alterações' : 'Adicionar frase'}
+            icon="checkmark"
+            onPress={save}
+            disabled={!canSave}
+            style={{ flex: 1 }}
+          />
+          {/* Check a translation; back returns to this form with what was typed. */}
+          <TranslatorButton />
+        </View>
         {existing && <Button label="Excluir frase" icon="trash" variant="danger" onPress={confirmDelete} />}
       </ScrollView>
     </KeyboardAvoidingView>
@@ -134,6 +145,7 @@ const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 48 },
   input: inputStyle,
   note: { minHeight: 110, lineHeight: 22 },
+  saveRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch' },
   locked: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: 0.7 },
   lockedText: { color: colors.text, fontSize: 16 },
 });

@@ -30,6 +30,7 @@ function RootStack() {
       <Stack.Screen name="import" options={{ presentation: 'modal', title: 'Importar JSON' }} />
       <Stack.Screen name="day" options={{ title: 'Lição' }} />
       <Stack.Screen name="progress" options={{ title: 'Progresso' }} />
+      <Stack.Screen name="translate" options={{ title: 'Tradutor' }} />
       <Stack.Screen
         name="lesson"
         options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false }}
