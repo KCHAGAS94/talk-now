@@ -24,7 +24,8 @@ type Ctx = {
   /** Saves only the phrase's own note (separate from the lesson day's notes). */
   savePhraseNote: (id: string, note: string) => Promise<void>;
   deletePhrase: (id: string) => Promise<void>;
-  attachRecording: (id: string, tempUri: string) => Promise<void>;
+  /** Saves a new recording; `heard` is the recognized text, when available. */
+  attachRecording: (id: string, tempUri: string, heard?: string | null) => Promise<void>;
   changeMastery: (id: string, delta: number) => Promise<void>;
   markPracticed: () => Promise<void>;
   /** Marks lessons as done (idempotent) and adds XP. */
@@ -116,10 +117,10 @@ export function PhrasesProvider({ children }: { children: ReactNode }) {
   );
 
   const attachRecording = useCallback(
-    async (id: string, tempUri: string) => {
+    async (id: string, tempUri: string, heard?: string | null) => {
       const old = phrases.find((p) => p.id === id);
       const rel = await saveRecording(tempUri, id);
-      await db.setPhraseAudio(id, rel);
+      await db.setPhraseAudio(id, rel, heard ?? '');
       if (old?.audioUri && old.audioUri !== rel) deleteAudio(old.audioUri);
       await reload();
     },

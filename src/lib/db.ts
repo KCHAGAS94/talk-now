@@ -50,6 +50,10 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
       if (!cols.some((c) => c.name === 'note')) {
         await db.execAsync("ALTER TABLE phrases ADD COLUMN note TEXT NOT NULL DEFAULT ''");
       }
+      // v4: what the speech recognizer understood in the user's last recording.
+      if (!cols.some((c) => c.name === 'heard')) {
+        await db.execAsync("ALTER TABLE phrases ADD COLUMN heard TEXT NOT NULL DEFAULT ''");
+      }
       return db;
     })();
   }
@@ -183,9 +187,10 @@ export async function deletePhrase(id: string): Promise<void> {
   await db.runAsync('DELETE FROM phrases WHERE id = ?', id);
 }
 
-export async function setPhraseAudio(id: string, audioUri: string | null): Promise<void> {
+/** Saves the recording; `heard` is what the recognizer understood ('' = unknown). */
+export async function setPhraseAudio(id: string, audioUri: string | null, heard = ''): Promise<void> {
   const db = await getDb();
-  await db.runAsync('UPDATE phrases SET audioUri = ? WHERE id = ?', audioUri, id);
+  await db.runAsync('UPDATE phrases SET audioUri = ?, heard = ? WHERE id = ?', audioUri, heard, id);
 }
 
 export async function changeMastery(id: string, delta: number): Promise<void> {

@@ -19,6 +19,8 @@ export type Phrase = {
   level: number;
   /** The user's own note about this phrase (separate from the lesson day's notes). */
   note: string;
+  /** What the speech recognizer understood in the user's last recording ('' = nothing). */
+  heard: string;
   createdAt: number;
 };
 

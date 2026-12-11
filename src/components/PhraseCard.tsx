@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { memo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { saidCorrectly } from '@/lib/speechMatch';
 import { colors, radius, spacing } from '@/lib/theme';
 import { visibleParts, type Phrase } from '@/lib/types';
 
@@ -74,6 +75,8 @@ function PhraseCardBase({
         )}
       </Pressable>
 
+      {!!phrase.heard && !recording && <HeardText heard={phrase.heard} english={phrase.english} />}
+
       {!!phrase.note && (
         <View style={styles.note}>
           <Ionicons name="create-outline" size={16} color={colors.accent} style={{ marginTop: 2 }} />
@@ -112,6 +115,21 @@ function PhraseCardBase({
 
 export const PhraseCard = memo(PhraseCardBase);
 
+/** What the phone understood in the user's recording: green when it matches the phrase, red otherwise. */
+function HeardText({ heard, english }: { heard: string; english: string }) {
+  const ok = saidCorrectly(heard, english);
+  const color = ok ? colors.success : colors.danger;
+  return (
+    <View style={[styles.heard, { borderColor: color }]}>
+      <Ionicons name={ok ? 'checkmark-circle' : 'close-circle'} size={18} color={color} style={{ marginTop: 1 }} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.heardLabel}>Você disse:</Text>
+        <Text style={[styles.heardText, { color }]}>{heard}</Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
@@ -141,4 +159,14 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   noteText: { color: colors.textMuted, fontSize: 14, lineHeight: 20, flex: 1 },
+  heard: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    backgroundColor: colors.bg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    padding: spacing.md,
+  },
+  heardLabel: { color: colors.textFaint, fontSize: 12, fontWeight: '700' },
+  heardText: { fontSize: 17, fontWeight: '700', lineHeight: 23 },
 });

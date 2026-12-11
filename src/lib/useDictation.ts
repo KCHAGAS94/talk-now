@@ -25,19 +25,27 @@ export function useDictation() {
   const [partial, setPartial] = useState('');
   const onFinalRef = useRef<((text: string) => void) | null>(null);
   const finalText = useRef('');
+  // Recognition events are global (the phrase recorder uses them too): only react to our own session.
+  const mine = useRef(false);
 
-  useSpeechRecognitionEvent('start', () => setPartial(''));
+  useSpeechRecognitionEvent('start', () => {
+    if (mine.current) setPartial('');
+  });
   useSpeechRecognitionEvent('result', (e) => {
+    if (!mine.current) return;
     const text = e.results[0]?.transcript ?? '';
     if (e.isFinal) finalText.current = `${finalText.current} ${text}`.trim();
     setPartial(e.isFinal ? finalText.current : `${finalText.current} ${text}`.trim());
   });
   useSpeechRecognitionEvent('error', (e) => {
+    if (!mine.current) return;
     if (e.error === 'aborted' || e.error === 'no-speech' || e.error === 'speech-timeout') return;
     const msg = ERRORS[e.error];
     if (msg) Alert.alert('Microfone', msg);
   });
   useSpeechRecognitionEvent('end', () => {
+    if (!mine.current) return;
+    mine.current = false;
     const text = finalText.current;
     const cb = onFinalRef.current;
     onFinalRef.current = null;
@@ -56,6 +64,7 @@ export function useDictation() {
     await stopAll(); // don't let the app hear itself
     finalText.current = '';
     onFinalRef.current = onFinal;
+    mine.current = true;
     setListening(lang);
     ExpoSpeechRecognitionModule.start({ lang: LOCALE[lang], interimResults: true, continuous: false });
   }, []);
@@ -66,7 +75,8 @@ export function useDictation() {
   /** Stops listening and discards the result. */
   const cancel = useCallback(() => {
     onFinalRef.current = null;
-    ExpoSpeechRecognitionModule.abort();
+    // Only abort our own session; another screen may be recording.
+    if (mine.current) ExpoSpeechRecognitionModule.abort();
   }, []);
 
   useFocusEffect(useCallback(() => cancel, [cancel]));

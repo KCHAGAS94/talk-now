@@ -30,7 +30,8 @@
       "Bash(node --experimental-strip-types \"C:/Users/almox/AppData/Local/Temp/claude/s/899236680171/scratchpad/sim.mts\")",
       "Bash(npx tsc *)",
       "Bash(npx expo *)",
-      "Skill(claude-api)"
+      "Skill(claude-api)",
+      "Bash(node --experimental-strip-types \"C:/Users/almox/AppData/Local/Temp/claude/s/899236680171/scratchpad/m.mts\")"
     ]
   }
 }

@@ -6,7 +6,7 @@ import type { PlayingKind } from '@/components/PhraseCard';
 import { playFile, resolveAudio, speak, stopAll } from './audio';
 import { usePhrases } from './PhrasesContext';
 import type { Phrase } from './types';
-import { useVoiceRecorder } from './useVoiceRecorder';
+import { useSpeechRecorder } from './useSpeechRecorder';
 
 /**
  * Everything a list of PhraseCards needs: record (tap or hold), play own voice,
@@ -15,7 +15,10 @@ import { useVoiceRecorder } from './useVoiceRecorder';
 export function usePhraseCardAudio() {
   const { attachRecording } = usePhrases();
   const [playing, setPlaying] = useState<{ id: string; kind: PlayingKind } | null>(null);
-  const recorder = useVoiceRecorder();
+  // Records and transcribes at once; the text shows under the phrase (green = right, red = different).
+  const recorder = useSpeechRecorder(
+    useCallback((id: string, uri: string, heard: string | null) => void attachRecording(id, uri, heard), [attachRecording]),
+  );
   const recordingFor = useRef<string | null>(null);
   const holdMode = useRef(false);
 
@@ -30,11 +33,9 @@ export function usePhraseCardAudio() {
   );
 
   const finishRecording = useCallback(async () => {
-    const id = recordingFor.current;
     recordingFor.current = null;
-    const uri = await recorder.stop();
-    if (id && uri) await attachRecording(id, uri);
-  }, [recorder, attachRecording]);
+    await recorder.stop();
+  }, [recorder]);
 
   const startRecording = useCallback(
     async (p: Phrase) => {
