@@ -2,8 +2,19 @@
 // Rule-based: it asks questions about everyday topics, reacts to the answers,
 // remembers a few facts (name, city, job), answers simple questions about itself
 // and points out common mistakes Brazilian learners make. No internet, no cost.
+// It also talks with the user's own learned phrases (course days + "Minhas frases"):
+// see vocabChat.ts.
+
+import { matchVocab, nextVocabQuestion, type VocabItem } from './vocabChat';
 
 export type ChatState = {
+  /** Learned phrases Loop can use; set by the screen before each reply. */
+  vocab?: VocabItem[];
+  /** Learned phrases already used in this conversation (asked or quoted). */
+  usedVocab: string[];
+  /** Loop's own answer to the current learned-phrase question ("and you?"). */
+  vocabMine?: string;
+  turn: number;
   name?: string;
   place?: string;
   job?: string;
@@ -22,13 +33,15 @@ export type BotReply = {
   tip?: string;
   /** Speak this reply more slowly (the user asked to repeat). */
   slow?: boolean;
+  /** Where the learned phrase used in the reply came from ("Dia 5", "Minhas frases"). */
+  source?: string;
 };
 
 export const GREETING = "Hi! I'm Loop, your English practice partner. How are you today?";
 export const GREETING_PT = 'Oi! Eu sou o Loop, seu parceiro de prática de inglês. Como você está hoje?';
 
 export function newChatState(): ChatState {
-  return { topic: 'how', followUp: false, lastQuestion: 'How are you today?', asked: ['how'], ended: false };
+  return { topic: 'how', followUp: false, lastQuestion: 'How are you today?', asked: ['how'], ended: false, usedVocab: [], turn: 0 };
 }
 
 // ---------------------------------------------------------------------------
@@ -409,8 +422,13 @@ export function reply(input: string, s: ChatState): BotReply {
   }
 
   learnFacts(t, s);
+  s.turn++;
   const parts: string[] = [];
   let question: string | undefined;
+  let source: string | undefined;
+  // Answering a learned-phrase question: that phrase is the expected match, not a repeat.
+  const recent = s.topic === 'vocab' ? s.usedVocab.slice(0, -1) : s.usedVocab;
+  const match = s.vocab?.length ? matchVocab(t, s.vocab, recent) : undefined;
 
   if (/^(thank you|thanks)\b/.test(t)) parts.push("You're welcome!");
 
@@ -424,7 +442,9 @@ export function reply(input: string, s: ChatState): BotReply {
       const r = topic?.react?.(before, s);
       if (r) parts.push(r.say);
     }
-    parts.push(topic?.mine ?? "I'm doing great, thanks!");
+    parts.push(
+      s.topic === 'vocab' && s.vocabMine ? `Me? ${s.vocabMine}! 😄` : (topic?.mine ?? "I'm doing great, thanks!"),
+    );
   } else if (about) {
     parts.push(about[1]);
     // Keep the current question open so the user can still answer it.
@@ -434,7 +454,33 @@ export function reply(input: string, s: ChatState): BotReply {
     question = s.lastQuestion;
   } else {
     const r = s.followUp ? undefined : topic?.react?.(t, s);
-    parts.push(r?.say ?? genericReaction(t));
+    if (!r && match) {
+      // Talk back with the learned phrase closest to what the user said.
+      source = match.category;
+      const fresh = !s.usedVocab.includes(match.english);
+      if (fresh) s.usedVocab.push(match.english);
+      if (match.same) {
+        parts.push(pick(["Perfect! That's a sentence from your lessons. 👏", 'Great! You used a sentence you learned! 👏']));
+      } else if (!fresh) {
+        // The user answered the question made from this phrase.
+        parts.push(genericReaction(t));
+      } else {
+        parts.push(genericReaction(t));
+        parts.push(
+          match.mine
+            ? pick([`Oh, ${lowerFirst(match.mine)} too!`, `That reminds me: ${lowerFirst(match.mine)}.`])
+            : pick([`That reminds me of a sentence you learned: "${match.english}"`, `You know this one: "${match.english}"`]),
+        );
+        if (match.question) {
+          question = match.question;
+          s.topic = 'vocab';
+          s.vocabMine = match.mine;
+          s.followUp = true;
+        }
+      }
+    } else {
+      parts.push(r?.say ?? genericReaction(t));
+    }
     if (r?.ask) {
       question = r.ask;
       s.followUp = true;
@@ -442,9 +488,17 @@ export function reply(input: string, s: ChatState): BotReply {
   }
 
   if (!question) {
-    const next = nextTopic(s);
     s.followUp = false;
-    if (next) {
+    // Every other question comes from the learned phrases (and all of them once the topics run out).
+    const next = nextTopic(s);
+    const vq = s.vocab && (s.turn % 2 === 1 || !next) ? nextVocabQuestion(s.vocab, s.usedVocab) : undefined;
+    if (vq?.question) {
+      s.usedVocab.push(vq.english);
+      s.topic = 'vocab';
+      s.vocabMine = vq.mine;
+      source ??= vq.category;
+      question = vq.question;
+    } else if (next) {
       s.asked.push(next.id);
       s.topic = next.id;
       question = next.ask(s);
@@ -461,5 +515,10 @@ export function reply(input: string, s: ChatState): BotReply {
     s.lastQuestion = question;
     parts.push(question);
   }
-  return { text: parts.join(' '), tip };
+  return { text: parts.join(' '), tip, source };
+}
+
+/** "I clean the house" stays with a capital I; other first words lose the capital. */
+function lowerFirst(s: string): string {
+  return /^I\b/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1);
 }

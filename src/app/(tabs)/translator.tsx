@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { downloadModels, isTranslatorAvailable, modelsReady, translate, type Lang } from 'offline-translator';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -19,7 +19,9 @@ import { NativeButton } from '@/components/NativeButton';
 import { Button, Card, EmptyState, IconButton, Segmented } from '@/components/ui';
 import { speak, stopAll } from '@/lib/audio';
 import { grammarTip, GREETING, GREETING_PT, newChatState, reply, type ChatState } from '@/lib/chatPartner';
+import { practicePhrases } from '@/lib/course';
 import { getNativeSpeed } from '@/lib/nativeSpeed';
+import { buildVocab } from '@/lib/vocabChat';
 import { usePhrases } from '@/lib/PhrasesContext';
 import { colors, inputStyle, radius, spacing } from '@/lib/theme';
 import { DEFAULT_CATEGORY } from '@/lib/types';
@@ -216,13 +218,16 @@ function TranslateMode() {
 // Portuguese translation, "Como se diz?" and "Speak English".
 // ---------------------------------------------------------------------------
 
-type ChatMsg = { id: number; who: 'bot' | 'me'; text: string; pt?: string; tip?: string };
+type ChatMsg = { id: number; who: 'bot' | 'me'; text: string; pt?: string; tip?: string; source?: string };
 
 const firstMessage = (): ChatMsg[] => [{ id: 0, who: 'bot', text: GREETING, pt: GREETING_PT }];
 
 function ConversationMode() {
   const dictation = useDictation();
   const friends = useFriends(true);
+  const { progress } = usePhrases();
+  // Loop talks with what the user already learned: unlocked course days + "Minhas frases".
+  const vocab = useMemo(() => buildVocab(practicePhrases(progress, true)), [progress]);
   const [botMessages, setBotMessages] = useState<ChatMsg[]>(firstMessage);
   const [showPt, setShowPt] = useState(true);
   const [hint, setHint] = useState<{ pt: string; en: string } | null>(null);
@@ -270,13 +275,15 @@ function ConversationMode() {
       await sendToFriend(said);
       return;
     }
-    const bot = reply(said, chat());
+    const state = chat();
+    state.vocab = vocab;
+    const bot = reply(said, state);
     const meId = nextId.current++;
     const botId = nextId.current++;
     setMessages((m) => [
       ...m,
       { id: meId, who: 'me', text: said, tip: bot.tip },
-      { id: botId, who: 'bot', text: bot.text },
+      { id: botId, who: 'bot', text: bot.text, source: bot.source },
     ]);
     // Translation shows up a moment later; the voice doesn't wait for it.
     translate(bot.text, 'en', 'pt')
@@ -377,6 +384,7 @@ function ConversationMode() {
                 {m.text}
               </Text>
               {showPt && !!m.pt && <Text style={styles.bubblePt}>{m.pt}</Text>}
+              {!!m.source && <Text style={styles.source}>📚 Do seu vocabulário · {m.source}</Text>}
               <Pressable
                 onPress={() => speak(m.text, getNativeSpeed(), 'en')}
                 hitSlop={8}
@@ -493,6 +501,7 @@ const styles = StyleSheet.create({
   botName: { color: colors.primary, fontSize: 12, fontWeight: '800' },
   bubbleText: { color: colors.text, fontSize: 17, fontWeight: '600', lineHeight: 24 },
   bubblePt: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
+  source: { color: colors.accent, fontSize: 12, fontWeight: '700' },
   tip: { color: colors.accent, fontSize: 13, lineHeight: 18, textAlign: 'right' },
   chatTools: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   chip: {
