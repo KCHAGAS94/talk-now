@@ -12,6 +12,13 @@ export const friendsConfigured = !!SUPABASE_URL && !!SUPABASE_KEY;
 
 let client: SupabaseClient | null = null;
 
+/** Calls a Supabase Edge Function (same project as the friends chat). */
+export async function invokeFunction<T>(name: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await sb().functions.invoke(name, { body });
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
 function sb(): SupabaseClient {
   if (!friendsConfigured) throw new Error('Conversa com amigos não configurada.');
   // No login: nothing to persist or refresh.

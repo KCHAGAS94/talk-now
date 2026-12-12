@@ -1,15 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, levelColor, SectionLabel, type IconName } from '@/components/ui';
-import { getAiKey, saveAiKey } from '@/lib/aiCoach';
 import { resolveAudio } from '@/lib/audio';
 import { exportBackup } from '@/lib/backup';
 import { computeStreaks, localDay } from '@/lib/db';
 import { usePhrases } from '@/lib/PhrasesContext';
-import { colors, inputStyle, radius, spacing } from '@/lib/theme';
+import { colors, radius, spacing } from '@/lib/theme';
 import { LEVELS, MAX_LEVEL } from '@/lib/types';
 
 export default function StatsScreen() {
@@ -105,57 +104,10 @@ export default function StatsScreen() {
           O backup contém os textos, o progresso da trilha, o XP e os dias praticados. As gravações de voz ficam apenas neste aparelho.
         </Text>
       </View>
-
-      <AiKeySection />
     </ScrollView>
   );
 }
 
-/** The Claude key stays only on this phone; it is not in the backup. */
-function AiKeySection() {
-  const [saved, setSaved] = useState<string | null>(null);
-  const [draft, setDraft] = useState('');
-
-  useEffect(() => {
-    getAiKey().then(setSaved);
-  }, []);
-
-  async function save(key: string) {
-    await saveAiKey(key);
-    setSaved(key.trim());
-    setDraft('');
-  }
-
-  if (saved === null) return null;
-  return (
-    <View style={{ gap: spacing.sm }}>
-      <SectionLabel>IA (correção de pronúncia)</SectionLabel>
-      {saved ? (
-        <>
-          <Text style={styles.muted}>Chave salva: …{saved.slice(-4)}</Text>
-          <Button label="Remover chave" icon="trash-outline" variant="secondary" onPress={() => save('')} />
-        </>
-      ) : (
-        <>
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            placeholder="Cole aqui sua chave da Anthropic (sk-ant-…)"
-            placeholderTextColor={colors.textFaint}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            style={inputStyle}
-          />
-          <Button label="Salvar chave" icon="key-outline" onPress={() => save(draft)} disabled={!draft.trim()} />
-        </>
-      )}
-      <Text style={styles.note}>
-        Usada só quando você toca em &quot;Corrigir com IA&quot; numa frase que saiu errada. Cada dica fica guardada, então pedir de novo não gasta. A chave fica só neste aparelho (não vai no backup).
-      </Text>
-    </View>
-  );
-}
 
 function Stat({ icon, label, value, color = colors.primary }: { icon: IconName; label: string; value: number; color?: string }) {
   return (

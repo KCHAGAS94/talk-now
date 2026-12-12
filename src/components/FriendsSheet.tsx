@@ -83,7 +83,7 @@ function SheetBody({ onClose, api, active, onPick }: Omit<Props, 'visible'>) {
         <Row
           icon="🎓"
           title="Professor IA"
-          subtitle="Conversa com as frases que você já aprendeu, corrige e orienta (internet + chave em Progresso)"
+          subtitle="Conversa com as frases que você já aprendeu, corrige e orienta (precisa de internet)"
           selected={active === AI_PARTNER}
           onPress={() => pick(AI_PARTNER)}
         />
