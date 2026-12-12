@@ -14,7 +14,8 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
-import { FriendsSheet } from '@/components/FriendsSheet';
+import { AI_PARTNER, FriendsSheet } from '@/components/FriendsSheet';
+import { teacherReply, TEACHER_GREETING, TEACHER_GREETING_PT, type TeacherTurn } from '@/lib/aiCoach';
 import { NativeButton } from '@/components/NativeButton';
 import { Button, Card, EmptyState, IconButton, Segmented } from '@/components/ui';
 import { playFile, speak, stopAll } from '@/lib/audio';
@@ -236,7 +237,9 @@ type ChatMsg = {
 /** A voice message recorded for a friend, waiting to be sent. `pt` is undefined while translating. */
 type Draft = { uri: string; text: string; phonetic: string; pt?: string };
 
-const firstMessage = (): ChatMsg[] => [{ id: 0, who: 'bot', text: GREETING, pt: GREETING_PT }];
+const firstMessage = (ai = false): ChatMsg[] => [
+  ai ? { id: 0, who: 'bot', text: TEACHER_GREETING, pt: TEACHER_GREETING_PT } : { id: 0, who: 'bot', text: GREETING, pt: GREETING_PT },
+];
 
 function ConversationMode() {
   const dictation = useDictation();
@@ -269,6 +272,9 @@ function ConversationMode() {
   const [helping, setHelping] = useState(false);
   const [sending, setSending] = useState(false);
   const [picking, setPicking] = useState(false);
+  // Without a friend open: Loop (offline bot) or the AI teacher.
+  const [aiMode, setAiMode] = useState(false);
+  const [aiThinking, setAiThinking] = useState(false);
   const chatRef = useRef<ChatState | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const nextId = useRef(1);
@@ -276,7 +282,9 @@ function ConversationMode() {
   // null = talking to Loop (the bot).
   const friendChat = friends.chat;
   const friend = friendChat ? friends.friends.find((f) => f.code === friendChat.code) : undefined;
-  const partnerName = friendChat ? (friend?.name ?? friendChat.code) : 'Loop';
+  const ai = !friendChat && aiMode;
+  const partnerName = friendChat ? (friend?.name ?? friendChat.code) : ai ? 'Professor IA' : 'Loop';
+  const partnerIcon = friendChat ? '👤' : ai ? '🎓' : '🤖';
 
   const messages: ChatMsg[] = friendChat
     ? friendChat.list.map((m) => {
@@ -312,10 +320,43 @@ function ConversationMode() {
     }
   };
 
+  /** AI teacher: answers with your learned phrases and corrects what you said (shown under your bubble). */
+  const askTeacher = async (said: string) => {
+    const meId = nextId.current++;
+    const history: TeacherTurn[] = [
+      ...botMessages.filter((m) => m.id !== 0 && !m.text.startsWith('⚠️')).map((m) => ({ role: m.who === 'me' ? ('user' as const) : ('assistant' as const), text: m.text })),
+      { role: 'user', text: said },
+    ];
+    setMessages((m) => [...m, { id: meId, who: 'me', text: said }]);
+    setAiThinking(true);
+    try {
+      const where = progress.current ? `curso no Nível ${progress.current.level}, Dia ${progress.current.day}` : 'curso concluído';
+      const learned = practicePhrases(progress, true).map((p) => p.english);
+      const { reply: text, fix } = await teacherReply(history, where, learned);
+      const botId = nextId.current++;
+      setMessages((m) => [
+        ...m.map((x) => (x.id === meId && fix ? { ...x, tip: fix } : x)),
+        { id: botId, who: 'bot', text },
+      ]);
+      translate(text, 'en', 'pt')
+        .then((pt) => setMessages((m) => m.map((x) => (x.id === botId ? { ...x, pt } : x))))
+        .catch(() => {});
+      await speak(text, getNativeSpeed(), 'en');
+    } catch (e) {
+      setMessages((m) => [...m, { id: nextId.current++, who: 'bot', text: `⚠️ ${(e as Error).message}` }]);
+    } finally {
+      setAiThinking(false);
+    }
+  };
+
   const onHeard = async (said: string) => {
     setHint(null);
     if (friendChat) {
       await sendToFriend(said);
+      return;
+    }
+    if (ai) {
+      await askTeacher(said);
       return;
     }
     const state = chat();
@@ -373,19 +414,24 @@ function ConversationMode() {
     if (await sendToFriend(draft.text, draft.pt || undefined, draft.uri)) setDraft(null);
   };
 
-  const restart = () => {
+  const restart = (withAi = ai) => {
     void stopAll();
     chatRef.current = newChatState();
     setHint(null);
-    setMessages(firstMessage());
+    setMessages(firstMessage(withAi));
   };
 
   const pickPartner = (code: string | null) => {
     void stopAll();
     setHint(null);
     setDraft(null);
-    if (code) friends.open(code);
-    else friends.close();
+    if (code && code !== AI_PARTNER) return friends.open(code);
+    friends.close();
+    const wantAi = code === AI_PARTNER;
+    if (wantAi !== aiMode) {
+      setAiMode(wantAi);
+      restart(wantAi);
+    }
   };
 
   const listening = dictation.listening;
@@ -396,7 +442,7 @@ function ConversationMode() {
     <View style={{ flex: 1 }}>
       <View style={styles.chatTools}>
         <Pressable onPress={() => setPicking(true)} hitSlop={8} style={[styles.chip, styles.partnerChip]}>
-          <Text style={styles.chipText}>{friendChat ? '👤' : '🤖'}</Text>
+          <Text style={styles.chipText}>{partnerIcon}</Text>
           <Text style={[styles.chipText, { color: colors.text }]} numberOfLines={1}>
             {partnerName}
           </Text>
@@ -409,7 +455,7 @@ function ConversationMode() {
           <Text style={styles.chipText}>Tradução</Text>
         </Pressable>
         {!friendChat && (
-          <Pressable onPress={restart} hitSlop={8} style={styles.chip}>
+          <Pressable onPress={() => restart()} hitSlop={8} style={styles.chip}>
             <Ionicons name="refresh" size={14} color={colors.textMuted} />
             <Text style={styles.chipText}>Nova conversa</Text>
           </Pressable>
@@ -420,7 +466,7 @@ function ConversationMode() {
         visible={picking}
         onClose={() => setPicking(false)}
         api={friends}
-        active={friendChat?.code ?? null}
+        active={friendChat?.code ?? (ai ? AI_PARTNER : null)}
         onPick={pickPartner}
       />
 
@@ -440,7 +486,9 @@ function ConversationMode() {
         {messages.map((m) =>
           m.who === 'bot' ? (
             <View key={m.id} style={[styles.bubble, styles.bubbleLeft]}>
-              <Text style={styles.botName}>{friendChat ? `👤 ${partnerName}` : '🤖 Loop'}</Text>
+              <Text style={styles.botName}>
+                {partnerIcon} {partnerName}
+              </Text>
               {!!m.phonetic && <Text style={styles.phonetic}>({m.phonetic})</Text>}
               <Text style={styles.bubbleText} selectable>
                 {m.text}
@@ -460,6 +508,12 @@ function ConversationMode() {
               {!!m.tip && <Text style={styles.tip}>💡 {m.tip}</Text>}
             </View>
           ),
+        )}
+        {ai && aiThinking && (
+          <View style={[styles.bubble, styles.bubbleLeft, { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }]}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={styles.muted}>Professor pensando…</Text>
+          </View>
         )}
         {(listening === 'en' || recording) && (
           <View style={[styles.bubble, styles.bubbleRight, { opacity: 0.7 }]}>
@@ -550,11 +604,11 @@ function ConversationMode() {
         </Pressable>
         <Pressable
           onPress={talk}
-          disabled={listening === 'pt' || helping || sending}
+          disabled={listening === 'pt' || helping || sending || aiThinking}
           style={({ pressed }) => [
             styles.talkButton,
             (listening === 'en' || recording) && { backgroundColor: colors.danger },
-            { opacity: listening === 'pt' || helping || sending ? 0.4 : pressed ? 0.8 : 1 },
+            { opacity: listening === 'pt' || helping || sending || aiThinking ? 0.4 : pressed ? 0.8 : 1 },
           ]}
         >
           <Ionicons name={listening === 'en' || recording ? 'stop' : 'mic'} size={26} color="#fff" />

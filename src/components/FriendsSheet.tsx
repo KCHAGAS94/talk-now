@@ -8,16 +8,19 @@ import type { FriendsApi } from '@/lib/useFriends';
 
 import { Button, SectionLabel } from './ui';
 
+/** `active`/`onPick` value for the AI teacher (friend codes are uppercase letters and digits only). */
+export const AI_PARTNER = '@ai';
+
 type Props = {
   visible: boolean;
   onClose: () => void;
   api: FriendsApi;
-  /** Friend code of the open chat; null = Loop (the bot). */
+  /** Friend code of the open chat; null = Loop (the bot); AI_PARTNER = AI teacher. */
   active: string | null;
   onPick: (code: string | null) => void;
 };
 
-/** Picks who to talk to: Loop (bot) or a friend who shared their app code. */
+/** Picks who to talk to: the AI teacher, Loop (bot) or a friend who shared their app code. */
 export function FriendsSheet({ visible, onClose, ...rest }: Props) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -77,7 +80,14 @@ function SheetBody({ onClose, api, active, onPick }: Omit<Props, 'visible'>) {
       </View>
 
       <ScrollView contentContainerStyle={{ gap: spacing.md }} keyboardShouldPersistTaps="handled">
-        <Row icon="🤖" title="Loop" subtitle="Robô de prática, sempre disponível" selected={active === null} onPress={() => pick(null)} />
+        <Row
+          icon="🎓"
+          title="Professor IA"
+          subtitle="Conversa com as frases que você já aprendeu, corrige e orienta (internet + chave em Progresso)"
+          selected={active === AI_PARTNER}
+          onPress={() => pick(AI_PARTNER)}
+        />
+        <Row icon="🤖" title="Loop" subtitle="Robô de prática, sem internet" selected={active === null} onPress={() => pick(null)} />
 
         {!api.available ? (
           <Text style={styles.muted}>
