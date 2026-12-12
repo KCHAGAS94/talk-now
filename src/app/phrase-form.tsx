@@ -6,6 +6,7 @@ import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleShee
 import { NotesPanel } from '@/components/DayNotes';
 import { TranslatorButton } from '@/components/TranslatorButton';
 import { Button, SectionLabel } from '@/components/ui';
+import { WordBreakdown } from '@/components/WordBreakdown';
 import { speak } from '@/lib/audio';
 import { usePhrases } from '@/lib/PhrasesContext';
 import { colors, inputStyle, spacing } from '@/lib/theme';
@@ -96,6 +97,7 @@ export default function PhraseFormScreen() {
         )}
         <Field label="Fonética aproximada" value={phonetic} onChangeText={setPhonetic} placeholder="Ái uéik ăp ér-li év-ri déi" />
         <Field label="Português *" value={portuguese} onChangeText={setPortuguese} placeholder="Eu acordo cedo todos os dias" autoCapitalize="sentences" />
+        <WordBreakdown english={english} />
 
         {/* Locked: moving a phrase between days would break the course progress. */}
         <View>
