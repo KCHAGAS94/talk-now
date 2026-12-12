@@ -1,9 +1,19 @@
-// Supabase Edge Function "ai-coach": the only place that talks to Claude.
-// The Anthropic key is a Supabase secret (ANTHROPIC_API_KEY), so it never ships in the app.
-// The prompts live here too: whoever calls this function only gets English-teacher answers.
+// Supabase Edge Function (deployed as "dynamic-processor"): the only place that talks to the AI.
+// Keys are Supabase secrets, so they never ship in the app. The prompts live here too:
+// whoever calls this function only gets English-teacher answers.
+//
+// Which AI answers (Supabase → Edge Functions → Secrets, no redeploy needed to switch):
+//   AI_PROVIDER = gemini | claude   (unset: gemini when GEMINI_API_KEY exists, otherwise claude)
+//   GEMINI_API_KEY     Google AI Studio key
+//   ANTHROPIC_API_KEY  Anthropic key
 import Anthropic from 'npm:@anthropic-ai/sdk@^1.20.0';
 
-const client = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY'), maxRetries: 1 });
+const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
+const PROVIDER = (Deno.env.get('AI_PROVIDER') ?? (GEMINI_KEY ? 'gemini' : 'claude')).trim().toLowerCase();
+
+// Cheapest stable Gemini model; minimal thinking keeps billed tokens low.
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const CLAUDE_MODEL = 'claude-opus-5-5';
 
 const TIP_SYSTEM =
   'Você é um professor de pronúncia de inglês para brasileiros. Recebe a frase correta e o que o reconhecedor de voz entendeu. ' +
@@ -13,6 +23,7 @@ const TIP_SYSTEM =
 function teacherSystem(where: string, learned: string[]): string {
   return (
     `Você é o professor de inglês de um aluno brasileiro iniciante (${where}). ` +
+    'Responda só com JSON no formato {"fix": "...", "reply": "..."}. ' +
     'Converse em inglês simples: no máximo 2 frases curtas em "reply", sempre terminando com uma pergunta. ' +
     'Monte suas frases principalmente com as frases e palavras que o aluno já aprendeu (lista abaixo), recombinando-as em frases novas para ele praticar. ' +
     'A mensagem do aluno vem do reconhecimento de voz: ignore pontuação e maiúsculas. ' +
@@ -22,34 +33,91 @@ function teacherSystem(where: string, learned: string[]): string {
   );
 }
 
-const TEACHER_FORMAT: Anthropic.Beta.BetaJSONOutputFormat = {
-  type: 'json_schema',
-  schema: {
-    type: 'object',
-    properties: { fix: { type: 'string' }, reply: { type: 'string' } },
-    required: ['fix', 'reply'],
-    additionalProperties: false,
-  },
-};
-
 // Limits on what the app may send: each request stays small and cheap.
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const MAX_TURNS = 10;
 const MAX_VOCAB = 150;
 
-/** One cheap call: low effort, short answers; a declined request is retried on a fallback model. */
-async function ask(
-  params: Pick<Anthropic.Beta.MessageCreateParamsNonStreaming, 'system' | 'messages' | 'cache_control'>,
-  format?: Anthropic.Beta.BetaJSONOutputFormat,
-): Promise<string> {
-  const res = await client.beta.messages.create({
-    model: 'claude-opus-5-5',
-    max_tokens: 1024,
-    output_config: { effort: 'low', ...(format ? { format } : {}) },
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    ...params,
+class UserError extends Error {}
+
+type Turn = { role: 'user' | 'assistant'; content: string };
+type AskParams = { system: string; turns: Turn[]; json?: boolean };
+
+// ---------- Gemini ----------
+
+async function askGemini({ system, turns, json }: AskParams): Promise<string> {
+  if (!GEMINI_KEY) throw new UserError('Falta o secret GEMINI_API_KEY no Supabase.');
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: turns.map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })),
+      generationConfig: {
+        maxOutputTokens: 1024,
+        thinkingConfig: { thinkingLevel: 'MINIMAL' },
+        ...(json ? { responseMimeType: 'application/json' } : {}),
+      },
+    }),
   });
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: { message?: string };
+    candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
+  };
+  if (!res.ok) throw new UserError(`Erro da IA (${res.status}): ${data.error?.message ?? res.statusText}`);
+  const text = (data.candidates?.[0]?.content?.parts ?? [])
+    .map((p) => p.text ?? '')
+    .join('')
+    .trim();
+  if (!text) throw new UserError('A IA não respondeu essa mensagem.');
+  return text;
+}
+
+// ---------- Claude ----------
+
+let claude: Anthropic | null = null;
+
+/** Low effort, short answers; a declined request is retried on a fallback model in the same call. */
+async function askClaude({ system, turns, json }: AskParams): Promise<string> {
+  claude ??= new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY'), maxRetries: 1 });
+  let res: Anthropic.Beta.BetaMessage;
+  try {
+    res = await claude.beta.messages.create({
+      model: CLAUDE_MODEL,
+      max_tokens: 1024,
+      output_config: {
+        effort: 'low',
+        ...(json
+          ? {
+              format: {
+                type: 'json_schema',
+                schema: {
+                  type: 'object',
+                  properties: { fix: { type: 'string' }, reply: { type: 'string' } },
+                  required: ['fix', 'reply'],
+                  additionalProperties: false,
+                },
+              },
+            }
+          : {}),
+      },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system,
+      // Same system prompt every turn: the prompt cache serves it (and earlier turns) for less.
+      ...(json ? { cache_control: { type: 'ephemeral' as const } } : {}),
+      messages: turns,
+    });
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) throw new UserError('A chave da IA no servidor é inválida.');
+    if (e instanceof Anthropic.RateLimitError) throw new UserError('Muitos pedidos agora. Tente de novo em instantes.');
+    if (e instanceof Anthropic.APIError) {
+      // Anthropic's own reason (e.g. "Your credit balance is too low").
+      const err = e as { status?: number; message: string; error?: { error?: { message?: string } } };
+      throw new UserError(`Erro da IA (${err.status ?? '?'}): ${err.error?.error?.message ?? err.message}`);
+    }
+    throw e;
+  }
   if (res.stop_reason === 'refusal') throw new UserError('A IA não respondeu essa mensagem.');
   const text = res.content
     .map((b) => (b.type === 'text' ? b.text : ''))
@@ -59,14 +127,16 @@ async function ask(
   return text;
 }
 
-class UserError extends Error {}
+const ask = (p: AskParams) => (PROVIDER === 'claude' ? askClaude(p) : askGemini(p));
+
+// ---------- requests from the app ----------
 
 async function handle(body: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (body.kind === 'tip') {
     const english = str(body.english, 300);
     const heard = str(body.heard, 300);
     if (!english || !heard) throw new UserError('Pedido inválido.');
-    const tip = await ask({ system: TIP_SYSTEM, messages: [{ role: 'user', content: `Correta: ${english}\nEntendido: ${heard}` }] });
+    const tip = await ask({ system: TIP_SYSTEM, turns: [{ role: 'user', content: `Correta: ${english}\nEntendido: ${heard}` }] });
     return { tip };
   }
 
@@ -76,25 +146,21 @@ async function handle(body: Record<string, unknown>): Promise<Record<string, unk
       .map((p) => str(p, 200))
       .filter(Boolean)
       .slice(-MAX_VOCAB);
-    let turns = (Array.isArray(body.history) ? body.history : [])
+    let turns: Turn[] = (Array.isArray(body.history) ? body.history : [])
       .map((t) => {
         const o = (t ?? {}) as Record<string, unknown>;
         return { role: o.role === 'assistant' ? ('assistant' as const) : ('user' as const), content: str(o.text, 500) };
       })
       .filter((t) => t.content)
       .slice(-MAX_TURNS);
-    // The API needs the conversation to start with the student.
+    // Both APIs want the conversation to start with the student.
     while (turns.length && turns[0].role !== 'user') turns = turns.slice(1);
     if (!turns.length) throw new UserError('Pedido inválido.');
 
-    const raw = await ask(
-      // Same system prompt every turn: the prompt cache serves it (and earlier turns) for less.
-      { system: teacherSystem(where, learned), cache_control: { type: 'ephemeral' }, messages: turns },
-      TEACHER_FORMAT,
-    );
+    const raw = await ask({ system: teacherSystem(where, learned), turns, json: true });
     try {
-      const out = JSON.parse(raw) as { reply: string; fix: string };
-      return { reply: out.reply.trim(), fix: out.fix.trim() };
+      const out = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, '')) as { reply?: string; fix?: string };
+      return { reply: (out.reply ?? '').trim(), fix: (out.fix ?? '').trim() };
     } catch {
       return { reply: raw, fix: '' };
     }
@@ -109,18 +175,8 @@ Deno.serve(async (req) => {
   try {
     out = await handle((await req.json()) as Record<string, unknown>);
   } catch (e) {
-    let error = 'Erro da IA. Tente de novo.';
-    if (e instanceof UserError) error = e.message;
-    else if (e instanceof Anthropic.AuthenticationError) error = 'A chave da IA no servidor é inválida.';
-    else if (e instanceof Anthropic.RateLimitError) error = 'Muitos pedidos agora. Tente de novo em instantes.';
-    else if (e instanceof Anthropic.APIError) {
-      // Anthropic's own reason (e.g. "Your credit balance is too low"), so the problem shows in the app.
-      const err = e as { status?: number; message: string; error?: { error?: { message?: string } } };
-      const detail = err.error?.error?.message ?? err.message;
-      error = `Erro da IA (${err.status ?? '?'}): ${detail}`;
-    }
     console.error(e);
-    out = { error };
+    out = { error: e instanceof UserError ? e.message : 'Erro da IA. Tente de novo.' };
   }
   return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json' } });
 });
