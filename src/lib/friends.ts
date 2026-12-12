@@ -1,6 +1,6 @@
 import 'react-native-url-polyfill/auto';
 
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, FunctionsFetchError, FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js';
 import { File } from 'expo-file-system';
 
 import { SUPABASE_KEY, SUPABASE_URL } from '@/config/supabase';
@@ -15,6 +15,13 @@ let client: SupabaseClient | null = null;
 /** Calls a Supabase Edge Function (same project as the friends chat). */
 export async function invokeFunction<T>(name: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await sb().functions.invoke(name, { body });
+  if (error instanceof FunctionsHttpError) {
+    const status = (error.context as Response).status;
+    if (status === 404) throw new Error(`A função "${name}" não foi publicada no Supabase.`);
+    if (status === 401) throw new Error(`A função "${name}" recusou o acesso: desligue "Verify JWT" nela no Supabase.`);
+    throw new Error(`O servidor da IA deu erro (${status}).`);
+  }
+  if (error instanceof FunctionsFetchError) throw new Error('Sem conexão com o servidor. Verifique a internet.');
   if (error) throw new Error(error.message);
   return data as T;
 }

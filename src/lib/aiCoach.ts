@@ -7,12 +7,8 @@ const CACHE_META = 'aiTips';
 
 async function ask<T>(body: Record<string, unknown>): Promise<T> {
   if (!friendsConfigured) throw new Error('Servidor não configurado (src/config/supabase.ts).');
-  let out: T & { error?: string };
-  try {
-    out = await invokeFunction<T & { error?: string }>('ai-coach', body);
-  } catch {
-    throw new Error('Sem conexão com a IA. Verifique a internet.');
-  }
+  // invokeFunction already turns failures into a message that says what went wrong.
+  const out = await invokeFunction<T & { error?: string }>('ai-coach', body);
   if (out?.error) throw new Error(out.error);
   return out;
 }
