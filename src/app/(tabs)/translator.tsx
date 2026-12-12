@@ -393,23 +393,25 @@ function ConversationMode() {
     });
   };
 
+  // Every partner: record until Stop (no cut-off when you pause), review what the phone understood, then send.
   const talk = () => {
-    if (friendChat) {
-      // Friends: record the voice (and its text) to review before sending.
-      if (voice.isRecording) void voice.stop();
-      else if (!dictation.listening) {
-        setHint(null);
-        setDraft(null);
-        void voice.start('friend');
-      }
-      return;
+    if (voice.isRecording) void voice.stop();
+    else if (!dictation.listening) {
+      void stopAll();
+      setHint(null);
+      setDraft(null);
+      void voice.start('chat');
     }
-    if (dictation.listening === 'en') dictation.stop();
-    else if (!dictation.listening) dictation.start('en', onHeard);
   };
 
   const sendDraft = async () => {
     if (!draft?.text) return;
+    if (!friendChat) {
+      const said = draft.text;
+      setDraft(null);
+      await onHeard(said);
+      return;
+    }
     // Reuse the translation already shown (undefined = still translating: sendToFriend translates).
     if (await sendToFriend(draft.text, draft.pt || undefined, draft.uri)) setDraft(null);
   };
@@ -522,7 +524,7 @@ function ConversationMode() {
         )}
       </ScrollView>
 
-      {friendChat && draft && !recording && (
+      {draft && !recording && (
         <View style={styles.hint}>
           {draft.text ? (
             <>
