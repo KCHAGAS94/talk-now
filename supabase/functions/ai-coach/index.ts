@@ -113,7 +113,12 @@ Deno.serve(async (req) => {
     if (e instanceof UserError) error = e.message;
     else if (e instanceof Anthropic.AuthenticationError) error = 'A chave da IA no servidor é inválida.';
     else if (e instanceof Anthropic.RateLimitError) error = 'Muitos pedidos agora. Tente de novo em instantes.';
-    else if (e instanceof Anthropic.APIError) error = `Erro da IA (${e.status ?? '?'}).`;
+    else if (e instanceof Anthropic.APIError) {
+      // Anthropic's own reason (e.g. "Your credit balance is too low"), so the problem shows in the app.
+      const err = e as { status?: number; message: string; error?: { error?: { message?: string } } };
+      const detail = err.error?.error?.message ?? err.message;
+      error = `Erro da IA (${err.status ?? '?'}): ${detail}`;
+    }
     console.error(e);
     out = { error };
   }

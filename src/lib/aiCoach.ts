@@ -4,11 +4,13 @@ import { friendsConfigured, invokeFunction } from './friends';
 // Claude is called by the Supabase Edge Function "ai-coach" (supabase/functions/ai-coach):
 // the Anthropic key and the prompts stay on the server, never in the app.
 const CACHE_META = 'aiTips';
+// Name the function got in the Supabase dashboard (it can't be renamed there).
+const AI_FUNCTION = 'dynamic-processor';
 
 async function ask<T>(body: Record<string, unknown>): Promise<T> {
   if (!friendsConfigured) throw new Error('Servidor não configurado (src/config/supabase.ts).');
   // invokeFunction already turns failures into a message that says what went wrong.
-  const out = await invokeFunction<T & { error?: string }>('ai-coach', body);
+  const out = await invokeFunction<T & { error?: string }>(AI_FUNCTION, body);
   if (out?.error) throw new Error(out.error);
   return out;
 }
