@@ -7,7 +7,16 @@ import { getMeta, setMeta } from './db';
  * isn't the same thing, and how it sounds (American English, written the Brazilian way).
  * `say` is what the English voice reads when the item is tapped.
  */
-export type LessonItem = { label: string; english?: string; phonetic: string; say: string };
+export type LessonItem = {
+  label: string;
+  english?: string;
+  phonetic: string;
+  say: string;
+  /** Portuguese meaning shown under the phonetic (colors). */
+  pt?: string;
+  /** Color sample shown instead of the label (colors lesson). */
+  swatch?: string;
+};
 
 export type LessonSection = { title?: string; items: LessonItem[] };
 
@@ -119,6 +128,46 @@ const NUMBERS: LessonSection[] = [
   },
 ];
 
+const color = (english: string, phonetic: string, pt: string, swatch: string): LessonItem => ({
+  label: pt,
+  english,
+  phonetic,
+  say: english,
+  pt,
+  swatch,
+});
+
+const COLORS: LessonSection[] = [
+  {
+    title: 'Cores',
+    items: [
+      color('Red', 'réd', 'vermelho', '#E53935'),
+      color('Blue', 'blú', 'azul', '#1E88E5'),
+      color('Yellow', 'ié-lou', 'amarelo', '#FDD835'),
+      color('Green', 'grín', 'verde', '#43A047'),
+      color('Orange', 'ó-rindj', 'laranja', '#FB8C00'),
+      color('Purple', 'pâr-pou', 'roxo', '#8E24AA'),
+      color('Pink', 'pínk', 'rosa', '#EC407A'),
+      color('Brown', 'bráun', 'marrom', '#6D4C41'),
+      color('Black', 'blék', 'preto', '#000000'),
+      color('White', 'uáit', 'branco', '#FFFFFF'),
+      color('Gray', 'grêi', 'cinza', '#9E9E9E'),
+      color('Beige', 'bêij', 'bege', '#D7C4A3'),
+      color('Gold', 'gôuld', 'dourado', '#D4AF37'),
+      color('Silver', 'síu-ver', 'prateado', '#C0C0C0'),
+    ],
+  },
+  {
+    title: 'Claro e escuro',
+    items: [
+      color('Light blue', 'láit blú', 'azul-claro', '#90CAF9'),
+      color('Dark blue', 'dárk blú', 'azul-escuro', '#0D47A1'),
+      color('Light green', 'láit grín', 'verde-claro', '#A5D6A7'),
+      color('Dark green', 'dárk grín', 'verde-escuro', '#1B5E20'),
+    ],
+  },
+];
+
 export const COURSE_LESSONS: CourseLesson[] = [
   {
     id: 'alfabeto',
@@ -141,6 +190,18 @@ export const COURSE_LESSONS: CourseLesson[] = [
     layout: 'list',
     sections: NUMBERS,
     playAllLabel: 'Ouvir todos os números',
+  },
+  {
+    id: 'cores',
+    number: 3,
+    title: 'Cores',
+    subtitle: 'As cores principais e como dizer claro e escuro',
+    intro:
+      'Toque numa cor para ouvir. Ao lado está o nome em inglês, como se fala e o significado. ' +
+      'Repare: em inglês a cor vem antes da coisa: "a red car" (um carro vermelho).',
+    layout: 'list',
+    sections: COLORS,
+    playAllLabel: 'Ouvir todas as cores',
   },
 ];
 

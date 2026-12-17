@@ -113,10 +113,15 @@ export default function CourseLessonScreen() {
                     style={({ pressed }) => [styles.row, active && styles.active, pressed && { opacity: 0.7 }]}
                     accessibilityLabel={`${item.label}, ${item.english}, fala-se ${item.phonetic}`}
                   >
-                    <Text style={[styles.number, active && { color: colors.primary }]}>{item.label}</Text>
+                    {item.swatch ? (
+                      <View style={[styles.swatch, { backgroundColor: item.swatch }]} />
+                    ) : (
+                      <Text style={[styles.number, active && { color: colors.primary }]}>{item.label}</Text>
+                    )}
                     <View style={{ flex: 1 }}>
                       <Text style={styles.english}>{item.english}</Text>
                       <Text style={styles.phonetic}>({item.phonetic})</Text>
+                      {!!item.pt && <Text style={styles.pt}>{item.pt}</Text>}
                     </View>
                     <Ionicons name="volume-high" size={18} color={active ? colors.primary : colors.textFaint} />
                   </Pressable>
@@ -188,6 +193,9 @@ const styles = StyleSheet.create({
   lower: { color: colors.textMuted, fontSize: 24, fontWeight: '700' },
   number: { color: colors.text, fontSize: 24, fontWeight: '900', minWidth: 64, textAlign: 'right' },
   english: { color: colors.text, fontSize: 18, fontWeight: '800' },
+  pt: { color: colors.textMuted, fontSize: 14 },
+  // Border keeps black and white visible on the dark background.
+  swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: colors.border },
   phonetic: { color: colors.accent, fontSize: 16, fontStyle: 'italic' },
   footer: { padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border },
   // Visual dim only: touches pass through, so the lesson behind still scrolls.
