@@ -2,10 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { NotesPanel } from '@/components/DayNotes';
 import { Button, EmptyState, SectionLabel } from '@/components/ui';
 import { speak, stopAll } from '@/lib/audio';
-import { findCourseLesson, type LessonItem } from '@/lib/courseLessons';
+import { findCourseLesson, getCourseNote, saveCourseNote, type LessonItem } from '@/lib/courseLessons';
 import { getNativeSpeed } from '@/lib/nativeSpeed';
 import { colors, radius, spacing } from '@/lib/theme';
 
@@ -16,9 +18,12 @@ import { colors, radius, spacing } from '@/lib/theme';
 export default function CourseLessonScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const lesson = findCourseLesson(id);
+  const insets = useSafeAreaInsets();
   // Item being spoken ("section-index", numbers repeat across sections), and whether "Ouvir todos" runs.
   const [current, setCurrent] = useState<string | null>(null);
   const [playingAll, setPlayingAll] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [panelHeight, setPanelHeight] = useState(0);
   const run = useRef(0);
 
   const stop = useCallback(() => {
@@ -61,8 +66,25 @@ export default function CourseLessonScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Stack.Screen options={{ title: `Aula ${lesson.number} · ${lesson.title}` }} />
-      <ScrollView contentContainerStyle={styles.container}>
+      <Stack.Screen
+        options={{
+          title: `Aula ${lesson.number} · ${lesson.title}`,
+          // Same notes icon as the lesson days; this note belongs to the course lesson.
+          headerRight: () => (
+            <Pressable
+              onPress={() => setNotesOpen((o) => !o)}
+              hitSlop={12}
+              accessibilityLabel={notesOpen ? 'Fechar anotações da aula' : 'Anotações da aula'}
+              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+            >
+              <Ionicons name={notesOpen ? 'create' : 'create-outline'} size={24} color={notesOpen ? colors.accent : colors.text} />
+            </Pressable>
+          ),
+        }}
+      />
+      <ScrollView
+        contentContainerStyle={[styles.container, notesOpen && panelHeight > 0 && { paddingTop: panelHeight + spacing.md * 2 }]}
+      >
         <Text style={styles.intro}>{lesson.intro}</Text>
         {lesson.sections.map((section, s) => (
           <View key={s} style={{ gap: spacing.sm }}>
@@ -104,7 +126,26 @@ export default function CourseLessonScreen() {
           </View>
         ))}
       </ScrollView>
-      <View style={styles.footer}>
+      {/* Floating notes panel, like the lesson day; the page behind still scrolls. */}
+      {notesOpen && (
+        <>
+          <View style={styles.backdrop} />
+          <View style={styles.notesPanel} onLayout={(e) => setPanelHeight(e.nativeEvent.layout.height)}>
+            <NotesPanel
+              storeKey={`course-${lesson.id}`}
+              load={() => getCourseNote(lesson.id)}
+              save={(t) => saveCourseNote(lesson.id, t)}
+              title="Anotações da aula"
+              placeholder="Anote o que aprendeu nesta aula: dicas de pronúncia, dúvidas…"
+              onClose={() => setNotesOpen(false)}
+              autoFocus
+            />
+          </View>
+        </>
+      )}
+
+      {/* Above Android's navigation bar (edge-to-edge). */}
+      <View style={[styles.footer, { paddingBottom: spacing.lg + insets.bottom }]}>
         <Button
           label={playingAll ? 'Parar' : lesson.playAllLabel}
           icon={playingAll ? 'stop' : 'play'}
@@ -149,4 +190,28 @@ const styles = StyleSheet.create({
   english: { color: colors.text, fontSize: 18, fontWeight: '800' },
   phonetic: { color: colors.accent, fontSize: 16, fontStyle: 'italic' },
   footer: { padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border },
+  // Visual dim only: touches pass through, so the lesson behind still scrolls.
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    zIndex: 10,
+    elevation: 10,
+    pointerEvents: 'none',
+  },
+  notesPanel: {
+    position: 'absolute',
+    top: spacing.md,
+    left: spacing.lg,
+    right: spacing.lg,
+    zIndex: 11,
+    elevation: 11,
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+  },
 });

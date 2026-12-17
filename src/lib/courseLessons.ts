@@ -1,5 +1,7 @@
 // Lessons of the "Curso" tab (separate from the day-by-day path on the Vocabulário tab).
 
+import { getMeta, setMeta } from './db';
+
 /**
  * One item of a lesson: what is shown big (a letter, a number), its English word when it
  * isn't the same thing, and how it sounds (American English, written the Brazilian way).
@@ -143,3 +145,25 @@ export const COURSE_LESSONS: CourseLesson[] = [
 ];
 
 export const findCourseLesson = (id: string | undefined) => COURSE_LESSONS.find((l) => l.id === id);
+
+// ---------- notes (one per lesson, separate from the day notes) ----------
+
+const noteKey = (id: string) => `courseNote:${id}`;
+
+export async function getCourseNote(id: string): Promise<string> {
+  return (await getMeta(noteKey(id))) ?? '';
+}
+
+export async function saveCourseNote(id: string, text: string): Promise<void> {
+  await setMeta(noteKey(id), text.trim() ? text : '');
+}
+
+/** Lessons that have a note, in course order. */
+export async function getAllCourseNotes(): Promise<{ lesson: CourseLesson; text: string }[]> {
+  const out: { lesson: CourseLesson; text: string }[] = [];
+  for (const lesson of COURSE_LESSONS) {
+    const text = await getCourseNote(lesson.id);
+    if (text.trim()) out.push({ lesson, text });
+  }
+  return out;
+}
