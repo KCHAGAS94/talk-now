@@ -16,6 +16,8 @@ export type LessonItem = {
   pt?: string;
   /** Color sample shown instead of the label (colors lesson). */
   swatch?: string;
+  /** Ionicons name shown when the label is empty (default: calendar). */
+  icon?: string;
 };
 
 /** `ordered`: the items have a natural order (A→Z, 1→10, Monday→Sunday), used by "Coloque na ordem". */
@@ -236,6 +238,45 @@ const MONTHS: LessonSection[] = [
   },
 ];
 
+/** Expression row with an icon on the left ("Good morning · (gud mór-ning) · bom dia"). */
+const expr = (icon: string, english: string, phonetic: string, pt: string): LessonItem => ({ label: '', icon, english, phonetic, say: english, pt });
+
+const GREETINGS: LessonSection[] = [
+  {
+    title: 'Chegando e cumprimentando',
+    items: [
+      expr('hand-left-outline', 'Hi', 'rái', 'oi'),
+      expr('hand-left-outline', 'Hello', 'rê-lôu', 'olá'),
+      expr('sunny-outline', 'Good morning', 'gud mór-ning', 'bom dia'),
+      expr('partly-sunny-outline', 'Good afternoon', 'gud éf-ter-nún', 'boa tarde'),
+      expr('cloudy-night-outline', 'Good evening', 'gud ív-ning', 'boa noite (ao chegar)'),
+      expr('home-outline', 'Welcome', 'uél-kâm', 'bem-vindo(a)'),
+      expr('home-outline', 'Welcome to Brazil', 'uél-kâm tchu bră-zíl', 'bem-vindo(a) ao Brasil'),
+    ],
+  },
+  {
+    title: 'Conhecendo alguém',
+    items: [
+      expr('chatbubble-ellipses-outline', 'Excuse me', 'iks-kiúz mi', 'com licença / desculpe'),
+      expr('help-circle-outline', "What's your name?", 'uóts iór nêim', 'qual é o seu nome?'),
+      expr('person-outline', "My name's Catalina", 'mái nêimz ká-ta-lí-na', 'meu nome é Catalina'),
+      expr('people-outline', 'Nice to meet you', 'náis tchu mít iú', 'prazer em te conhecer'),
+      expr('people-outline', 'Pleased to meet you', 'plízd tchu mít iú', 'muito prazer (mais formal)'),
+      expr('people-outline', 'Nice to meet you too', 'náis tchu mít iú tchu', 'prazer, igualmente'),
+    ],
+  },
+  {
+    title: 'Despedindo-se',
+    items: [
+      expr('exit-outline', 'Goodbye', 'gud-bái', 'tchau / adeus'),
+      expr('exit-outline', 'Bye', 'bái', 'tchau'),
+      expr('time-outline', 'See you', 'sí iú', 'até logo'),
+      expr('time-outline', 'See you tomorrow', 'sí iú tchu-mó-rou', 'até amanhã'),
+      expr('moon-outline', 'Good night', 'gud náit', 'boa noite (ao sair ou dormir)'),
+    ],
+  },
+];
+
 export const COURSE_LESSONS: CourseLesson[] = [
   {
     id: 'alfabeto',
@@ -294,6 +335,18 @@ export const COURSE_LESSONS: CourseLesson[] = [
     layout: 'list',
     sections: MONTHS,
     playAllLabel: 'Ouvir todos os meses',
+  },
+  {
+    id: 'ola-e-tchau',
+    number: 6,
+    title: 'Olá e tchau',
+    subtitle: 'Cumprimentar, se apresentar e se despedir',
+    intro:
+      'Toque numa frase para ouvir. Repare: "Good evening" é para chegar à noite; "Good night" é só para ir embora ou dormir. ' +
+      '"My name\'s" é a forma curta de "My name is". Para responder "Nice to meet you", diga "Nice to meet you too".',
+    layout: 'list',
+    sections: GREETINGS,
+    playAllLabel: 'Ouvir todas as frases',
   },
 ];
 

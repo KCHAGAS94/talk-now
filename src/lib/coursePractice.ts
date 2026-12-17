@@ -149,6 +149,8 @@ const LETTER_SOUNDS: Record<string, string[]> = {
 };
 
 const has = (text: string, words: string) => ` ${text} `.includes(` ${words} `);
+// Words written together or apart count the same ("goodbye" = "good bye").
+const squash = (text: string) => text.replace(/ /g, '');
 
 /** Whether what the recognizer heard is the item ("100" and "one hundred" both count). */
 export function spokenMatches(item: LessonItem, heard: string, letter: boolean): boolean {
@@ -159,7 +161,7 @@ export function spokenMatches(item: LessonItem, heard: string, letter: boolean):
     return h === l || has(h, l) || (LETTER_SOUNDS[l] ?? []).some((s) => h === s || has(h, s));
   }
   const expected = [item.english ?? '', /\d/.test(item.label) ? item.label : ''].map(normalizeSpeech).filter(Boolean);
-  return expected.some((e) => h === e || has(h, e));
+  return expected.some((e) => h === e || has(h, e) || squash(h).includes(squash(e)));
 }
 
 /** Typed answer: case, punctuation and hyphens don't matter; numbers must be written out ("seven", not "7"). */
@@ -168,5 +170,5 @@ export function typedMatches(item: LessonItem, typed: string, letter: boolean): 
   if (!t) return false;
   if (letter) return t.toLowerCase() === item.label.toLowerCase();
   if (/\d/.test(t)) return false;
-  return normalizeSpeech(t) === normalizeSpeech(answerText(item));
+  return squash(normalizeSpeech(t)) === squash(normalizeSpeech(answerText(item)));
 }

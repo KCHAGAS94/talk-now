@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NotesPanel } from '@/components/DayNotes';
-import { Button, EmptyState, SectionLabel } from '@/components/ui';
+import { Button, EmptyState, SectionLabel, type IconName } from '@/components/ui';
 import { speak, stopAll } from '@/lib/audio';
 import { findCourseLesson, getCourseNote, saveCourseNote, type LessonItem } from '@/lib/courseLessons';
 import { getNativeSpeed } from '@/lib/nativeSpeed';
@@ -128,7 +128,7 @@ export default function CourseLessonScreen() {
                       <View style={[styles.swatch, { backgroundColor: item.swatch }]} />
                     ) : !item.label ? (
                       <View style={styles.iconSlot}>
-                        <Ionicons name="calendar-outline" size={26} color={active ? colors.primary : colors.textMuted} />
+                        <Ionicons name={(item.icon ?? 'calendar-outline') as IconName} size={26} color={active ? colors.primary : colors.textMuted} />
                       </View>
                     ) : (
                       <Text style={[styles.number, active && { color: colors.primary }]}>{item.label}</Text>
