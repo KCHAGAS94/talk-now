@@ -149,6 +149,19 @@ export async function seedVocabulary(items: NewPhrase[]): Promise<void> {
   });
 }
 
+/**
+ * Course phonetics rewritten after install: each phrase still holding the old text gets the new one
+ * (phonetics the user edited are left alone).
+ */
+export async function fixCoursePhonetics(fixes: { english: string; from: string; to: string }[]): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    for (const f of fixes) {
+      await db.runAsync('UPDATE phrases SET phonetic = ? WHERE lower(english) = lower(?) AND phonetic = ?', f.to, f.english, f.from);
+    }
+  });
+}
+
 /** Example groups from the first app version that are not part of the course. */
 const LEGACY_CATEGORIES = ['Bloco 1', 'Trabalho'];
 

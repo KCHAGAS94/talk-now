@@ -8,6 +8,20 @@ import type { NewPhrase, Phrase } from './types';
 
 const SEED_KEY = 'seededInitialVocabularyV1';
 const LEGACY_KEY = 'movedLegacyCategoriesV1';
+const PHONETIC_FIX_KEY = 'coursePhoneticsFixV1';
+
+// One spelling per word across the course ("day" = dêi, "home" = rôum, "have" = rév, "the" = dhă).
+const PHONETIC_FIXES = [
+  { english: 'I wake up early every day', from: 'Ái uéik ăp ér-li év-ri déi', to: 'Ái uéik ăp ér-li év-ri dêi' },
+  { english: "I leave home at eight o'clock", from: 'Ái lív hôum ét êit ă-klók', to: 'Ái lív rôum ét êit ă-klók' },
+  { english: 'Have a nice day', from: 'Rév ă náis déi', to: 'Rév ă náis dêi' },
+  { english: "It's hot today", from: 'Its rót tchu-déi', to: 'Its rót tchu-dêi' },
+  { english: 'The traffic is terrible today', from: 'Dhă tré-fik iz té-ri-bou tchu-déi', to: 'Dhă tré-fik iz té-ri-bou tchu-dêi' },
+  { english: "I'm really tired today", from: 'Áim rí-li tái-erd tchu-déi', to: 'Áim rí-li tái-erd tchu-dêi' },
+  { english: "The air conditioning isn't working", from: 'Dhi ér kon-dí-xâ-ning í-zent uâr-king', to: 'Dhă ér kon-dí-xâ-ning í-zent uâr-king' },
+  { english: "I'll send you the report today", from: 'Áil sénd iú dhă ri-pórt tchu-déi', to: 'Áil sénd iú dhă ri-pórt tchu-dêi' },
+  { english: 'If I had known, I would have called you', from: 'If ái réd nôun, ái uúd év kóld iú', to: 'If ái réd nôun, ái uúd rév kóld iú' },
+];
 const ADMIN_KEY = 'adminUnlockAll';
 
 type Ctx = {
@@ -73,6 +87,10 @@ export function PhrasesProvider({ children }: { children: ReactNode }) {
         if ((await db.getMeta(LEGACY_KEY)) !== '1') {
           await db.moveLegacyCategories();
           await db.setMeta(LEGACY_KEY, '1');
+        }
+        if ((await db.getMeta(PHONETIC_FIX_KEY)) !== '1') {
+          await db.fixCoursePhonetics(PHONETIC_FIXES);
+          await db.setMeta(PHONETIC_FIX_KEY, '1');
         }
         await reload();
       } catch (e) {

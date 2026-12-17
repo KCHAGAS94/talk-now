@@ -8,7 +8,7 @@ import type { NewPhrase, Phrase } from './types';
 export const IMPORT_EXAMPLE = `[
   {
     "english": "I wake up early every day",
-    "phonetic": "Ái uéik ăp ér-li év-ri déi",
+    "phonetic": "Ái uéik ăp ér-li év-ri dêi",
     "portuguese": "Eu acordo cedo todos os dias",
     "category": "Minhas frases"
   },

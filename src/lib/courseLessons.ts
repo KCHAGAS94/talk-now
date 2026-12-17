@@ -180,7 +180,7 @@ const WEEKDAYS: LessonSection[] = [
       word('Wed', 'Wednesday', 'uénz-dêi', 'quarta-feira'),
       word('Thu', 'Thursday', 'thârz-dêi', 'quinta-feira'),
       word('Fri', 'Friday', 'frái-dêi', 'sexta-feira'),
-      word('Sat', 'Saturday', 'sé-rer-dêi', 'sábado'),
+      word('Sat', 'Saturday', 'sé-ter-dêi', 'sábado'),
       word('Sun', 'Sunday', 'sân-dêi', 'domingo'),
     ],
   },

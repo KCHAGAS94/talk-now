@@ -95,7 +95,7 @@ export default function PhraseFormScreen() {
         {english.trim().length > 0 && (
           <Button label="Ouvir pronúncia" icon="volume-high" variant="ghost" onPress={() => speak(english)} />
         )}
-        <Field label="Fonética aproximada" value={phonetic} onChangeText={setPhonetic} placeholder="Ái uéik ăp ér-li év-ri déi" />
+        <Field label="Fonética aproximada" value={phonetic} onChangeText={setPhonetic} placeholder="Ái uéik ăp ér-li év-ri dêi" />
         <Field label="Português *" value={portuguese} onChangeText={setPortuguese} placeholder="Eu acordo cedo todos os dias" autoCapitalize="sentences" />
         <WordBreakdown english={english} portuguese={portuguese} />
 

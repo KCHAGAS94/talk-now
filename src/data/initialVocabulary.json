@@ -1,9 +1,9 @@
 [
-  { "category": "Dia 1", "level": 1, "english": "I wake up early every day", "phonetic": "Ái uéik ăp ér-li év-ri déi", "portuguese": "Eu acordo cedo todos os dias" },
+  { "category": "Dia 1", "level": 1, "english": "I wake up early every day", "phonetic": "Ái uéik ăp ér-li év-ri dêi", "portuguese": "Eu acordo cedo todos os dias" },
   { "category": "Dia 1", "level": 1, "english": "I take a shower in the morning", "phonetic": "Ái téik ă cháu-er in dhă mór-ning", "portuguese": "Eu tomo banho de manhã" },
   { "category": "Dia 1", "level": 1, "english": "I drink coffee with milk", "phonetic": "Ái drink kó-fi uídh milk", "portuguese": "Eu bebo café com leite" },
   { "category": "Dia 1", "level": 1, "english": "I brush my teeth after breakfast", "phonetic": "Ái brăsh mái títh áf-ter brék-fâst", "portuguese": "Eu escovo os dentes depois do café da manhã" },
-  { "category": "Dia 1", "level": 1, "english": "I leave home at eight o'clock", "phonetic": "Ái lív hôum ét êit ă-klók", "portuguese": "Eu saio de casa às oito horas" },
+  { "category": "Dia 1", "level": 1, "english": "I leave home at eight o'clock", "phonetic": "Ái lív rôum ét êit ă-klók", "portuguese": "Eu saio de casa às oito horas" },
 
   { "category": "Dia 2", "level": 1, "english": "Hi, my name is Carlos", "phonetic": "Rái, mái nêim iz Kár-lous", "portuguese": "Oi, meu nome é Carlos" },
   { "category": "Dia 2", "level": 1, "english": "Nice to meet you", "phonetic": "Náis tchu mít iú", "portuguese": "Prazer em te conhecer" },
@@ -14,7 +14,7 @@
   { "category": "Dia 3", "level": 1, "english": "How are you doing?", "phonetic": "Ráu ár iú dú-ing?", "portuguese": "Como você está?" },
   { "category": "Dia 3", "level": 1, "english": "I'm fine, thanks", "phonetic": "Áim fáin, thénks", "portuguese": "Estou bem, obrigado" },
   { "category": "Dia 3", "level": 1, "english": "See you tomorrow", "phonetic": "Sí iú tchu-mó-rou", "portuguese": "Até amanhã" },
-  { "category": "Dia 3", "level": 1, "english": "Have a nice day", "phonetic": "Rév ă náis déi", "portuguese": "Tenha um bom dia" },
+  { "category": "Dia 3", "level": 1, "english": "Have a nice day", "phonetic": "Rév ă náis dêi", "portuguese": "Tenha um bom dia" },
   { "category": "Dia 3", "level": 1, "english": "Thank you very much", "phonetic": "Thénk iú vé-ri mătch", "portuguese": "Muito obrigado" },
 
   { "category": "Dia 4", "level": 1, "english": "I'm hungry", "phonetic": "Áim rân-gri", "portuguese": "Estou com fome" },
@@ -35,7 +35,7 @@
   { "category": "Dia 6", "level": 1, "english": "I'm busy right now", "phonetic": "Áim bí-zi ráit náu", "portuguese": "Estou ocupado agora" },
   { "category": "Dia 6", "level": 1, "english": "I'll call you later", "phonetic": "Áil kól iú léi-ter", "portuguese": "Eu te ligo mais tarde" },
 
-  { "category": "Dia 7", "level": 1, "english": "It's hot today", "phonetic": "Its rót tchu-déi", "portuguese": "Está quente hoje" },
+  { "category": "Dia 7", "level": 1, "english": "It's hot today", "phonetic": "Its rót tchu-dêi", "portuguese": "Está quente hoje" },
   { "category": "Dia 7", "level": 1, "english": "It's going to rain", "phonetic": "Its gôu-ing tchu rêin", "portuguese": "Vai chover" },
   { "category": "Dia 7", "level": 1, "english": "What time is it?", "phonetic": "Uát táim iz it?", "portuguese": "Que horas são?" },
   { "category": "Dia 7", "level": 1, "english": "It's half past seven", "phonetic": "Its réf pést sé-ven", "portuguese": "São sete e meia" },
@@ -57,7 +57,7 @@
   { "category": "Dia 10", "level": 1, "english": "The train is late", "phonetic": "Dhă trêin iz lêit", "portuguese": "O trem está atrasado" },
   { "category": "Dia 10", "level": 1, "english": "Where can I get a taxi?", "phonetic": "Uér kén ái guét ă ték-si?", "portuguese": "Onde posso pegar um táxi?" },
   { "category": "Dia 10", "level": 1, "english": "I missed the bus", "phonetic": "Ái míst dhă bâs", "portuguese": "Eu perdi o ônibus" },
-  { "category": "Dia 10", "level": 1, "english": "The traffic is terrible today", "phonetic": "Dhă tré-fik iz té-ri-bou tchu-déi", "portuguese": "O trânsito está horrível hoje" },
+  { "category": "Dia 10", "level": 1, "english": "The traffic is terrible today", "phonetic": "Dhă tré-fik iz té-ri-bou tchu-dêi", "portuguese": "O trânsito está horrível hoje" },
 
   { "category": "Dia 11", "level": 1, "english": "I have two brothers", "phonetic": "Ái rév tchú brâ-dherz", "portuguese": "Eu tenho dois irmãos" },
   { "category": "Dia 11", "level": 1, "english": "My mother is a teacher", "phonetic": "Mái mâ-dher iz ă tí-tcher", "portuguese": "Minha mãe é professora" },
@@ -65,7 +65,7 @@
   { "category": "Dia 11", "level": 1, "english": "We have dinner together on Sundays", "phonetic": "Uí rév dí-ner tchu-gué-dher ón Sân-dêiz", "portuguese": "Nós jantamos juntos aos domingos" },
   { "category": "Dia 11", "level": 1, "english": "I miss my family", "phonetic": "Ái mis mái fé-mi-li", "portuguese": "Sinto falta da minha família" },
 
-  { "category": "Dia 12", "level": 1, "english": "I'm really tired today", "phonetic": "Áim rí-li tái-erd tchu-déi", "portuguese": "Estou muito cansado hoje" },
+  { "category": "Dia 12", "level": 1, "english": "I'm really tired today", "phonetic": "Áim rí-li tái-erd tchu-dêi", "portuguese": "Estou muito cansado hoje" },
   { "category": "Dia 12", "level": 1, "english": "I feel much better now", "phonetic": "Ái fíl mătch bé-ter náu", "portuguese": "Eu me sinto muito melhor agora" },
   { "category": "Dia 12", "level": 1, "english": "Don't worry about it", "phonetic": "Dôunt uâ-ri ă-báut it", "portuguese": "Não se preocupe com isso" },
   { "category": "Dia 12", "level": 1, "english": "I'm so happy for you", "phonetic": "Áim sôu ré-pi fór iú", "portuguese": "Estou muito feliz por você" },
@@ -116,7 +116,7 @@
   { "category": "Dia 20", "level": 1, "english": "I have a reservation", "phonetic": "Ái rév ă ré-zer-vêi-xân", "portuguese": "Eu tenho uma reserva" },
   { "category": "Dia 20", "level": 1, "english": "What time is checkout?", "phonetic": "Uát táim iz tchék-áut?", "portuguese": "Que horas é o check-out?" },
   { "category": "Dia 20", "level": 1, "english": "Is breakfast included?", "phonetic": "Iz brék-fâst in-klú-did?", "portuguese": "O café da manhã está incluído?" },
-  { "category": "Dia 20", "level": 1, "english": "The air conditioning isn't working", "phonetic": "Dhi ér kon-dí-xâ-ning í-zent uâr-king", "portuguese": "O ar-condicionado não está funcionando" },
+  { "category": "Dia 20", "level": 1, "english": "The air conditioning isn't working", "phonetic": "Dhă ér kon-dí-xâ-ning í-zent uâr-king", "portuguese": "O ar-condicionado não está funcionando" },
   { "category": "Dia 20", "level": 1, "english": "Could I have another towel?", "phonetic": "Kud ái rév ă-nâ-dher táu-el?", "portuguese": "Poderia me dar outra toalha?" },
 
   { "category": "Dia 21", "level": 1, "english": "Let's get started", "phonetic": "Léts guét stár-tid", "portuguese": "Vamos começar" },
@@ -125,7 +125,7 @@
   { "category": "Dia 21", "level": 1, "english": "Let's talk about it tomorrow", "phonetic": "Léts tók ă-báut it tchu-mó-rou", "portuguese": "Vamos conversar sobre isso amanhã" },
   { "category": "Dia 21", "level": 1, "english": "Does anyone have any questions?", "phonetic": "Dâz é-ni-uân rév é-ni kués-tchânz?", "portuguese": "Alguém tem alguma pergunta?" },
 
-  { "category": "Dia 22", "level": 1, "english": "I'll send you the report today", "phonetic": "Áil sénd iú dhă ri-pórt tchu-déi", "portuguese": "Vou te enviar o relatório hoje" },
+  { "category": "Dia 22", "level": 1, "english": "I'll send you the report today", "phonetic": "Áil sénd iú dhă ri-pórt tchu-dêi", "portuguese": "Vou te enviar o relatório hoje" },
   { "category": "Dia 22", "level": 1, "english": "Please let me know if you need anything", "phonetic": "Plíz lét mi nôu if iú níd é-ni-thing", "portuguese": "Por favor, me avise se precisar de algo" },
   { "category": "Dia 22", "level": 1, "english": "I'm working on it", "phonetic": "Áim uâr-king ón it", "portuguese": "Estou trabalhando nisso" },
   { "category": "Dia 22", "level": 1, "english": "The deadline is on Friday", "phonetic": "Dhă déd-láin iz ón Frái-dêi", "portuguese": "O prazo é na sexta-feira" },
@@ -170,7 +170,7 @@
   { "category": "Dia 29", "level": 1, "english": "If it rains, I'll stay home", "phonetic": "If it rêinz, áil stêi rôum", "portuguese": "Se chover, vou ficar em casa" },
   { "category": "Dia 29", "level": 1, "english": "I would travel more if I had time", "phonetic": "Ái uúd tré-vou mór if ái réd táim", "portuguese": "Eu viajaria mais se tivesse tempo" },
   { "category": "Dia 29", "level": 1, "english": "What would you do?", "phonetic": "Uát uúd iú du?", "portuguese": "O que você faria?" },
-  { "category": "Dia 29", "level": 1, "english": "If I had known, I would have called you", "phonetic": "If ái réd nôun, ái uúd év kóld iú", "portuguese": "Se eu soubesse, teria te ligado" },
+  { "category": "Dia 29", "level": 1, "english": "If I had known, I would have called you", "phonetic": "If ái réd nôun, ái uúd rév kóld iú", "portuguese": "Se eu soubesse, teria te ligado" },
   { "category": "Dia 29", "level": 1, "english": "I wish I could speak English fluently", "phonetic": "Ái uích ái kud spík Ín-glich flú-ent-li", "portuguese": "Eu queria conseguir falar inglês fluentemente" },
 
   { "category": "Dia 30", "level": 1, "english": "It's up to you", "phonetic": "Its ăp tchu iú", "portuguese": "Você que sabe" },

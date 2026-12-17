@@ -17,7 +17,7 @@ const BASE: Record<string, string> = {
   yes: 'iés', no: 'nôu', hi: 'rái', hello: 'rê-lôu', bye: 'bái', thanks: 'thénks', please: 'plíz',
   like: 'láik', love: 'lâv', want: 'uónt', need: 'níd', have: 'rév', go: 'gôu', eat: 'ít',
   my: 'mái', your: 'iór', this: 'dhis', that: 'dhét', what: 'uót', where: 'uér', how: 'ráu',
-  good: 'gud', very: 'vé-ri', today: 'tchu-déi', now: 'náu', here: 'ríar', pizza: 'pít-sa',
+  good: 'gud', very: 'vé-ri', today: 'tchu-dêi', now: 'náu', here: 'ríar', pizza: 'pít-sa',
 };
 
 /** Word → phonetic, learned from the user's phrases (their own spellings win over the built-in list). */
