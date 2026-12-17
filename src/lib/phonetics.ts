@@ -37,6 +37,52 @@ export function buildPhoneticDict(phrases: Pick<Phrase, 'english' | 'phonetic'>[
   return dict;
 }
 
+// A new part starts before these words ("The keys are on | the table").
+const BREAK_BEFORE = new Set([
+  'the', 'a', 'an', 'my', 'your', 'his', 'her', 'our', 'their', 'this', 'that', 'these', 'those', 'some',
+  'and', 'but', 'or', 'because', 'so',
+]);
+const MAX_PART = 4;
+
+/**
+ * Phonetic shown in short parts, each in parentheses: "(Dhă kíz ár ón) (dhă téi-bou)".
+ * Parts follow the English words when both have the same number of words; otherwise every
+ * few words. A phonetic the user already split with parentheses is kept as written.
+ */
+export function phoneticParts(phonetic: string, english: string): string {
+  const ph = phonetic.trim();
+  if (!ph) return '';
+  if (/[()]/.test(ph)) return ph;
+  const tokens = ph.split(/\s+/);
+  const en = english.trim().split(/\s+/).map(key);
+  const aligned = en.length === tokens.length;
+
+  const parts: { words: string[]; byComma: boolean }[] = [];
+  let cur: string[] = [];
+  const close = (byComma: boolean) => {
+    if (cur.length) parts.push({ words: cur, byComma });
+    cur = [];
+  };
+  tokens.forEach((t, i) => {
+    const before = aligned && cur.length >= 2 && BREAK_BEFORE.has(en[i]);
+    if (before || cur.length >= MAX_PART) close(false);
+    // A comma ends the part; the parentheses already show the pause.
+    if (/[,;:]$/.test(t)) {
+      cur.push(t.replace(/[,;:]+$/, ''));
+      close(true);
+    } else cur.push(t);
+  });
+  close(false);
+
+  // A lone last word (not after a comma) goes back with the part before it.
+  const last = parts[parts.length - 1];
+  if (parts.length > 1 && last.words.length === 1 && !parts[parts.length - 2].byComma) {
+    parts[parts.length - 2].words.push(...last.words);
+    parts.pop();
+  }
+  return parts.map((p) => `(${p.words.join(' ')})`).join(' ');
+}
+
 /**
  * Phonetic line for a sentence. Unknown words keep their English spelling.
  * Returns '' when no word is known (nothing useful to show).

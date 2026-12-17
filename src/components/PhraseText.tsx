@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { phoneticParts } from '@/lib/phonetics';
 import { colors } from '@/lib/theme';
 
 type Props = {
@@ -16,7 +17,7 @@ export function PhraseText({ english, phonetic, portuguese, size = 'md', hideEng
   return (
     <View style={{ gap: xl ? 14 : 4, alignItems: xl ? 'center' : 'flex-start' }}>
       {!!phonetic && !hideEnglish && (
-        <Text style={[styles.phonetic, xl && styles.phoneticXl, xl && styles.center]}>({phonetic})</Text>
+        <Text style={[styles.phonetic, xl && styles.phoneticXl, xl && styles.center]}>{phoneticParts(phonetic, english)}</Text>
       )}
       {!hideEnglish && <Text style={[styles.english, xl && styles.englishXl, xl && styles.center]}>{english}</Text>}
       {!!portuguese && <Text style={[styles.portuguese, xl && styles.portugueseXl, xl && styles.center]}>{portuguese}</Text>}

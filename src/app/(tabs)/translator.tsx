@@ -28,7 +28,7 @@ import { colors, inputStyle, radius, spacing } from '@/lib/theme';
 import { DEFAULT_CATEGORY } from '@/lib/types';
 import { useDictation } from '@/lib/useDictation';
 import { useFriends } from '@/lib/useFriends';
-import { buildPhoneticDict, phoneticFor } from '@/lib/phonetics';
+import { buildPhoneticDict, phoneticFor, phoneticParts } from '@/lib/phonetics';
 import { useSpeechRecorder } from '@/lib/useSpeechRecorder';
 
 type Mode = 'translate' | 'conversation';
@@ -491,7 +491,7 @@ function ConversationMode() {
               <Text style={styles.botName}>
                 {partnerIcon} {partnerName}
               </Text>
-              {!!m.phonetic && <Text style={styles.phonetic}>({m.phonetic})</Text>}
+              {!!m.phonetic && <Text style={styles.phonetic}>{phoneticParts(m.phonetic, m.text)}</Text>}
               <Text style={styles.bubbleText} selectable>
                 {m.text}
               </Text>
@@ -502,7 +502,7 @@ function ConversationMode() {
           ) : (
             <View key={m.id} style={{ alignSelf: 'flex-end', maxWidth: '85%', gap: 4 }}>
               <View style={[styles.bubble, styles.bubbleRight, { maxWidth: '100%' }]}>
-                {friendChat && !!m.phonetic && <Text style={styles.phonetic}>({m.phonetic})</Text>}
+                {friendChat && !!m.phonetic && <Text style={styles.phonetic}>{phoneticParts(m.phonetic, m.text)}</Text>}
                 <Text style={styles.bubbleText}>{m.text}</Text>
                 {friendChat && <RevealPt pt={m.pt} showAll={showPt} />}
                 {friendChat && <PlayIcon audio={m.audio} text={m.text} />}
@@ -529,7 +529,7 @@ function ConversationMode() {
           {draft.text ? (
             <>
               <Text style={styles.muted}>O app entendeu:</Text>
-              {!!draft.phonetic && <Text style={styles.phonetic}>({draft.phonetic})</Text>}
+              {!!draft.phonetic && <Text style={styles.phonetic}>{phoneticParts(draft.phonetic, draft.text)}</Text>}
               <Text style={[styles.draftText, { color: colors.success }]} selectable>
                 ✓ {draft.text}
               </Text>
