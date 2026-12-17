@@ -115,6 +115,10 @@ export default function CourseLessonScreen() {
                   >
                     {item.swatch ? (
                       <View style={[styles.swatch, { backgroundColor: item.swatch }]} />
+                    ) : !item.label ? (
+                      <View style={styles.iconSlot}>
+                        <Ionicons name="calendar-outline" size={26} color={active ? colors.primary : colors.textMuted} />
+                      </View>
                     ) : (
                       <Text style={[styles.number, active && { color: colors.primary }]}>{item.label}</Text>
                     )}
@@ -194,6 +198,7 @@ const styles = StyleSheet.create({
   number: { color: colors.text, fontSize: 24, fontWeight: '900', minWidth: 64, textAlign: 'right' },
   english: { color: colors.text, fontSize: 18, fontWeight: '800' },
   pt: { color: colors.textMuted, fontSize: 14 },
+  iconSlot: { minWidth: 64, alignItems: 'flex-end' },
   // Border keeps black and white visible on the dark background.
   swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: colors.border },
   phonetic: { color: colors.accent, fontSize: 16, fontStyle: 'italic' },

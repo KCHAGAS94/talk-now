@@ -168,6 +168,67 @@ const COLORS: LessonSection[] = [
   },
 ];
 
+/** Row with a short tag on the left ("Mon", "Jan", "2026"; '' = calendar icon), English, phonetic and meaning. */
+const word = (label: string, english: string, phonetic: string, pt: string): LessonItem => ({ label, english, phonetic, say: english, pt });
+
+const WEEKDAYS: LessonSection[] = [
+  {
+    title: 'Dias da semana',
+    items: [
+      word('Mon', 'Monday', 'mân-dêi', 'segunda-feira'),
+      word('Tue', 'Tuesday', 'tchúz-dêi', 'terça-feira'),
+      word('Wed', 'Wednesday', 'uénz-dêi', 'quarta-feira'),
+      word('Thu', 'Thursday', 'thârz-dêi', 'quinta-feira'),
+      word('Fri', 'Friday', 'frái-dêi', 'sexta-feira'),
+      word('Sat', 'Saturday', 'sé-rer-dêi', 'sábado'),
+      word('Sun', 'Sunday', 'sân-dêi', 'domingo'),
+    ],
+  },
+  {
+    title: 'Palavras do dia a dia',
+    items: [
+      word('', 'Day', 'dêi', 'dia'),
+      word('', 'Week', 'uík', 'semana'),
+      word('', 'Weekend', 'uík-end', 'fim de semana'),
+      word('', 'Today', 'tchu-dêi', 'hoje'),
+      word('', 'Yesterday', 'iés-ter-dêi', 'ontem'),
+      word('', 'Tomorrow', 'tchu-mó-rou', 'amanhã'),
+    ],
+  },
+];
+
+const MONTHS: LessonSection[] = [
+  {
+    title: 'Meses',
+    items: [
+      word('Jan', 'January', 'djé-niu-é-ri', 'janeiro'),
+      word('Feb', 'February', 'fé-bru-é-ri', 'fevereiro'),
+      word('Mar', 'March', 'mártch', 'março'),
+      word('Apr', 'April', 'êi-prou', 'abril'),
+      word('May', 'May', 'mêi', 'maio'),
+      word('Jun', 'June', 'djún', 'junho'),
+      word('Jul', 'July', 'dju-lái', 'julho'),
+      word('Aug', 'August', 'ó-gâst', 'agosto'),
+      word('Sep', 'September', 'sep-tém-ber', 'setembro'),
+      word('Oct', 'October', 'ók-tôu-ber', 'outubro'),
+      word('Nov', 'November', 'nou-vém-ber', 'novembro'),
+      word('Dec', 'December', 'di-sém-ber', 'dezembro'),
+    ],
+  },
+  {
+    title: 'Ano: como se fala',
+    items: [
+      word('', 'Month', 'mânth', 'mês'),
+      word('', 'Year', 'íar', 'ano'),
+      word('1990', 'Nineteen ninety', 'náin-tín náin-ri', 'mil novecentos e noventa'),
+      word('2000', 'Two thousand', 'tchú tháu-zând', 'dois mil'),
+      word('2010', 'Twenty ten', 'tuén-ti tén', 'dois mil e dez'),
+      word('2025', 'Twenty twenty-five', 'tuén-ti tuén-ti fáiv', 'dois mil e vinte e cinco'),
+      word('2026', 'Twenty twenty-six', 'tuén-ti tuén-ti síks', 'dois mil e vinte e seis'),
+    ],
+  },
+];
+
 export const COURSE_LESSONS: CourseLesson[] = [
   {
     id: 'alfabeto',
@@ -202,6 +263,30 @@ export const COURSE_LESSONS: CourseLesson[] = [
     layout: 'list',
     sections: COLORS,
     playAllLabel: 'Ouvir todas as cores',
+  },
+  {
+    id: 'dias-da-semana',
+    number: 4,
+    title: 'Dias da semana',
+    subtitle: 'De Monday a Sunday, e hoje, ontem e amanhã',
+    intro:
+      'Toque num dia para ouvir. Repare: em inglês os dias são escritos com letra maiúscula (Monday), ' +
+      'e "na segunda" se diz "on Monday". A semana no calendário americano começa no domingo.',
+    layout: 'list',
+    sections: WEEKDAYS,
+    playAllLabel: 'Ouvir todos os dias',
+  },
+  {
+    id: 'meses-e-ano',
+    number: 5,
+    title: 'Meses e ano',
+    subtitle: 'Os 12 meses e como se fala o ano',
+    intro:
+      'Toque num mês para ouvir. Os meses também são escritos com maiúscula (January), e "em janeiro" se diz "in January". ' +
+      'O ano costuma ser lido em pares: 1990 = "nineteen ninety" (19 + 90); 2026 = "twenty twenty-six" (20 + 26).',
+    layout: 'list',
+    sections: MONTHS,
+    playAllLabel: 'Ouvir todos os meses',
   },
 ];
 
