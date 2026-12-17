@@ -18,7 +18,8 @@ export type LessonItem = {
   swatch?: string;
 };
 
-export type LessonSection = { title?: string; items: LessonItem[] };
+/** `ordered`: the items have a natural order (A→Z, 1→10, Monday→Sunday), used by "Coloque na ordem". */
+export type LessonSection = { title?: string; items: LessonItem[]; ordered?: boolean };
 
 export type CourseLesson = {
   id: string;
@@ -68,6 +69,7 @@ const ALPHABET: LessonItem[] = [
 const NUMBERS: LessonSection[] = [
   {
     title: '1 a 10',
+    ordered: true,
     items: [
       num(1, 'One', 'uân'),
       num(2, 'Two', 'tchú'),
@@ -83,6 +85,7 @@ const NUMBERS: LessonSection[] = [
   },
   {
     title: '11 a 20',
+    ordered: true,
     items: [
       num(11, 'Eleven', 'i-lé-vên'),
       num(12, 'Twelve', 'tuélv'),
@@ -98,6 +101,7 @@ const NUMBERS: LessonSection[] = [
   },
   {
     title: 'Dezenas: 10 a 100',
+    ordered: true,
     items: [
       num(10, 'Ten', 'tén'),
       num(20, 'Twenty', 'tuén-ti'),
@@ -113,6 +117,7 @@ const NUMBERS: LessonSection[] = [
   },
   {
     title: 'Centenas: 100 a 1000',
+    ordered: true,
     items: [
       num(100, 'One hundred', 'uân rân-drêd'),
       num(200, 'Two hundred', 'tchú rân-drêd'),
@@ -174,6 +179,7 @@ const word = (label: string, english: string, phonetic: string, pt: string): Les
 const WEEKDAYS: LessonSection[] = [
   {
     title: 'Dias da semana',
+    ordered: true,
     items: [
       word('Mon', 'Monday', 'mân-dêi', 'segunda-feira'),
       word('Tue', 'Tuesday', 'tchúz-dêi', 'terça-feira'),
@@ -200,6 +206,7 @@ const WEEKDAYS: LessonSection[] = [
 const MONTHS: LessonSection[] = [
   {
     title: 'Meses',
+    ordered: true,
     items: [
       word('Jan', 'January', 'djé-niu-é-ri', 'janeiro'),
       word('Feb', 'February', 'fé-bru-é-ri', 'fevereiro'),
@@ -237,7 +244,7 @@ export const COURSE_LESSONS: CourseLesson[] = [
     subtitle: 'As 26 letras e como se fala o nome de cada uma',
     intro: 'Toque numa letra para ouvir. Embaixo de cada uma está como se fala o nome dela em inglês, escrito do jeito brasileiro.',
     layout: 'grid',
-    sections: [{ items: ALPHABET }],
+    sections: [{ items: ALPHABET, ordered: true }],
     playAllLabel: 'Ouvir o alfabeto inteiro',
   },
   {
@@ -302,6 +309,21 @@ export async function getCourseNote(id: string): Promise<string> {
 
 export async function saveCourseNote(id: string, text: string): Promise<void> {
   await setMeta(noteKey(id), text.trim() ? text : '');
+}
+
+// ---------- challenge stars (best result per lesson, 0 = not passed yet) ----------
+
+const starsKey = (id: string) => `courseStars:${id}`;
+
+export async function getCourseStars(id: string): Promise<number> {
+  return Number((await getMeta(starsKey(id))) ?? 0) || 0;
+}
+
+/** Keeps the best result; returns true when it beat the previous one. */
+export async function saveCourseStars(id: string, stars: number): Promise<boolean> {
+  if (stars <= (await getCourseStars(id))) return false;
+  await setMeta(starsKey(id), String(stars));
+  return true;
 }
 
 /** Lessons that have a note, in course order. */

@@ -33,6 +33,7 @@ function RootStack() {
       <Stack.Screen name="translate" options={{ title: 'Tradutor' }} />
       <Stack.Screen name="notes" options={{ title: 'Anotações' }} />
       <Stack.Screen name="course-lesson" options={{ title: 'Aula' }} />
+      <Stack.Screen name="course-practice" options={{ title: 'Praticar' }} />
       <Stack.Screen
         name="lesson"
         options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false }}

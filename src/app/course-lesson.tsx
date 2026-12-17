@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -46,6 +46,11 @@ export default function CourseLessonScreen() {
     setCurrent((c) => (c === key ? null : c));
   };
 
+  const openPractice = (mode: 'practice' | 'challenge') => {
+    stop();
+    router.push({ pathname: '/course-practice', params: { id: lesson.id, mode } });
+  };
+
   const playAll = async () => {
     if (playingAll) return stop();
     const me = ++run.current;
@@ -86,6 +91,12 @@ export default function CourseLessonScreen() {
         contentContainerStyle={[styles.container, notesOpen && panelHeight > 0 && { paddingTop: panelHeight + spacing.md * 2 }]}
       >
         <Text style={styles.intro}>{lesson.intro}</Text>
+        <Button
+          label={playingAll ? 'Parar' : lesson.playAllLabel}
+          icon={playingAll ? 'stop' : 'play'}
+          variant={playingAll ? 'danger' : 'secondary'}
+          onPress={playAll}
+        />
         {lesson.sections.map((section, s) => (
           <View key={s} style={{ gap: spacing.sm }}>
             {!!section.title && <SectionLabel>{section.title}</SectionLabel>}
@@ -155,12 +166,11 @@ export default function CourseLessonScreen() {
 
       {/* Above Android's navigation bar (edge-to-edge). */}
       <View style={[styles.footer, { paddingBottom: spacing.lg + insets.bottom }]}>
-        <Button
-          label={playingAll ? 'Parar' : lesson.playAllLabel}
-          icon={playingAll ? 'stop' : 'play'}
-          variant={playingAll ? 'danger' : 'primary'}
-          onPress={playAll}
-        />
+        <Text style={styles.footerHint}>Já ouviu? Agora pratique:</Text>
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <Button label="Praticar" icon="barbell" style={{ flex: 1 }} onPress={() => openPractice('practice')} />
+          <Button label="Desafio" icon="trophy" variant="secondary" style={{ flex: 1 }} onPress={() => openPractice('challenge')} />
+        </View>
       </View>
     </View>
   );
@@ -202,7 +212,8 @@ const styles = StyleSheet.create({
   // Border keeps black and white visible on the dark background.
   swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: colors.border },
   phonetic: { color: colors.accent, fontSize: 16, fontStyle: 'italic' },
-  footer: { padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border },
+  footer: { padding: spacing.lg, paddingTop: spacing.md, gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border },
+  footerHint: { color: colors.textMuted, fontSize: 13, fontWeight: '700' },
   // Visual dim only: touches pass through, so the lesson behind still scrolls.
   backdrop: {
     position: 'absolute',
