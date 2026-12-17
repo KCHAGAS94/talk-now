@@ -13,6 +13,7 @@ import {
   View,
   type ScrollViewInstance,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AI_PARTNER, FriendsSheet } from '@/components/FriendsSheet';
 import { teacherReply, TEACHER_GREETING, TEACHER_GREETING_PT, type TeacherTurn } from '@/lib/aiCoach';
@@ -243,6 +244,8 @@ const firstMessage = (ai = false): ChatMsg[] => [
 
 function ConversationMode() {
   const dictation = useDictation();
+  // Android draws the app under its navigation bar (edge-to-edge): keep the buttons above it.
+  const insets = useSafeAreaInsets();
   const friends = useFriends(true);
   const { progress, phrases } = usePhrases();
   // Pronunciation help learned from the phonetics of your phrases.
@@ -320,14 +323,23 @@ function ConversationMode() {
     }
   };
 
+  // Your own message in Portuguese, behind "Revelar" (the draft's translation when there is one).
+  const addMyTranslation = (id: number, said: string, pt?: string) => {
+    if (pt) return;
+    translate(said, 'en', 'pt')
+      .then((t) => setMessages((m) => m.map((x) => (x.id === id ? { ...x, pt: t } : x))))
+      .catch(() => {});
+  };
+
   /** AI partner: talks naturally, following what you say, and corrects your speech (shown under your bubble). */
-  const askTeacher = async (said: string) => {
+  const askTeacher = async (said: string, pt?: string) => {
     const meId = nextId.current++;
     const history: TeacherTurn[] = [
       ...botMessages.filter((m) => m.id !== 0 && !m.text.startsWith('⚠️')).map((m) => ({ role: m.who === 'me' ? ('user' as const) : ('assistant' as const), text: m.text })),
       { role: 'user', text: said },
     ];
-    setMessages((m) => [...m, { id: meId, who: 'me', text: said }]);
+    setMessages((m) => [...m, { id: meId, who: 'me', text: said, pt }]);
+    addMyTranslation(meId, said, pt);
     setAiThinking(true);
     try {
       const where = progress.current ? `curso no Nível ${progress.current.level}, Dia ${progress.current.day}` : 'curso concluído';
@@ -348,14 +360,14 @@ function ConversationMode() {
     }
   };
 
-  const onHeard = async (said: string) => {
+  const onHeard = async (said: string, pt?: string) => {
     setHint(null);
     if (friendChat) {
       await sendToFriend(said);
       return;
     }
     if (ai) {
-      await askTeacher(said);
+      await askTeacher(said, pt);
       return;
     }
     const state = chat();
@@ -365,9 +377,10 @@ function ConversationMode() {
     const botId = nextId.current++;
     setMessages((m) => [
       ...m,
-      { id: meId, who: 'me', text: said, tip: bot.tip },
+      { id: meId, who: 'me', text: said, tip: bot.tip, pt },
       { id: botId, who: 'bot', text: bot.text, source: bot.source },
     ]);
+    addMyTranslation(meId, said, pt);
     // Translation shows up a moment later; the voice doesn't wait for it.
     translate(bot.text, 'en', 'pt')
       .then((pt) => setMessages((m) => m.map((x) => (x.id === botId ? { ...x, pt } : x))))
@@ -406,9 +419,9 @@ function ConversationMode() {
   const sendDraft = async () => {
     if (!draft?.text) return;
     if (!friendChat) {
-      const said = draft.text;
+      const { text: said, pt } = draft;
       setDraft(null);
-      await onHeard(said);
+      await onHeard(said, pt || undefined);
       return;
     }
     // Reuse the translation already shown (undefined = still translating: sendToFriend translates).
@@ -503,7 +516,7 @@ function ConversationMode() {
               <View style={[styles.bubble, styles.bubbleRight, { maxWidth: '100%' }]}>
                 {friendChat && !!m.phonetic && <Text style={styles.phonetic}>{phoneticParts(m.phonetic, m.text)}</Text>}
                 <Text style={styles.bubbleText}>{m.text}</Text>
-                {friendChat && <RevealPt pt={m.pt} showAll={showPt} />}
+                <RevealPt pt={m.pt} showAll={showPt} />
                 {friendChat && <PlayIcon audio={m.audio} text={m.text} />}
               </View>
               {!!m.tip && <Text style={styles.tip}>💡 {m.tip}</Text>}
@@ -589,7 +602,7 @@ function ConversationMode() {
         </View>
       )}
 
-      <View style={styles.talkBar}>
+      <View style={[styles.talkBar, { paddingBottom: spacing.lg + insets.bottom }]}>
         <Pressable
           onPress={askHelp}
           disabled={listening === 'en' || recording || helping}
