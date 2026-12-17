@@ -3,6 +3,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { isTranslatorAvailable, modelsReady, translate } from 'offline-translator';
 
 import { SectionLabel } from '@/components/ui';
+import { wordsInContext } from '@/lib/aiCoach';
+import { friendsConfigured } from '@/lib/friends';
 import { speak } from '@/lib/audio';
 import { colors, radius, spacing } from '@/lib/theme';
 
@@ -55,47 +57,63 @@ async function wordMeaning(word: string, isFirst: boolean, isQuestion: boolean):
 
 type Row = { word: string; pt: string };
 
-/** "have = ter" for each word of the English phrase. Tap a word to hear it. */
-export function WordBreakdown({ english }: { english: string }) {
+/** Offline fallback: each word translated on its own (may miss the sense of the sentence). */
+async function offlineRows(english: string): Promise<Row[]> {
+  if (!isTranslatorAvailable) throw new Error('Sem internet e sem tradutor offline para ver as palavras.');
+  if (!(await modelsReady())) throw new Error('Sem internet: baixe o tradutor offline na aba Tradutor para ver as palavras.');
+  const words = splitWords(english);
+  const isQuestion = english.trim().endsWith('?');
+  const out: Row[] = [];
+  for (let i = 0; i < words.length; i++) out.push({ word: words[i], pt: await wordMeaning(words[i], i === 0, isQuestion) });
+  return out;
+}
+
+/**
+ * "table = mesa" for each word of the English phrase, with the meaning it has in this
+ * sentence (AI, using the Portuguese translation; saved per phrase). Without internet,
+ * the offline translator gives each word on its own. Tap a word to hear it.
+ */
+export function WordBreakdown({ english, portuguese }: { english: string; portuguese: string }) {
   const [rows, setRows] = useState<Row[]>([]);
+  const [inContext, setInContext] = useState(true);
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
-    const words = splitWords(english);
     // Nothing to translate: the component renders nothing (see below).
-    if (words.length === 0 || !isTranslatorAvailable) return;
+    if (splitWords(english).length === 0) return;
     let alive = true;
-    // Wait for the user to stop typing.
+    // Wait for the user to stop typing (each new phrase is one AI call).
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        if (!(await modelsReady())) {
-          if (alive) setProblem('Baixe o tradutor offline na aba Tradutor para ver as palavras.');
-          return;
-        }
-        const isQuestion = english.trim().endsWith('?');
-        const out: Row[] = [];
-        for (let i = 0; i < words.length; i++) {
-          out.push({ word: words[i], pt: await wordMeaning(words[i], i === 0, isQuestion) });
+        let out: Row[];
+        let ctx = false;
+        try {
+          if (!friendsConfigured || !portuguese.trim()) throw new Error('offline');
+          out = (await wordsInContext(english, portuguese)).map((x) => ({ word: x.w, pt: x.pt }));
+          ctx = true;
+        } catch {
+          out = await offlineRows(english);
         }
         if (alive) {
           setRows(out);
+          setInContext(ctx);
           setProblem(null);
         }
-      } catch {
-        if (alive) setProblem('Não deu para traduzir as palavras agora.');
+      } catch (e) {
+        if (alive) setProblem((e as Error).message || 'Não deu para traduzir as palavras agora.');
       } finally {
         if (alive) setLoading(false);
       }
-    }, 500);
+    }, 900);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [english]);
+  }, [english, portuguese]);
 
-  if (!isTranslatorAvailable || splitWords(english).length === 0) return null;
+  if (splitWords(english).length === 0) return null;
 
   return (
     <View>
@@ -120,7 +138,11 @@ export function WordBreakdown({ english }: { english: string }) {
           ))
         )}
       </View>
-      <Text style={styles.hint}>Tradução de cada palavra solta: o sentido pode mudar na frase. Toque para ouvir.</Text>
+      <Text style={styles.hint}>
+        {inContext
+          ? 'Significado de cada palavra nesta frase. Toque para ouvir.'
+          : 'Sem internet: tradução de cada palavra solta, o sentido pode mudar na frase. Toque para ouvir.'}
+      </Text>
     </View>
   );
 }

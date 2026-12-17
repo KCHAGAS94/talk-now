@@ -97,7 +97,7 @@ export default function PhraseFormScreen() {
         )}
         <Field label="Fonética aproximada" value={phonetic} onChangeText={setPhonetic} placeholder="Ái uéik ăp ér-li év-ri déi" />
         <Field label="Português *" value={portuguese} onChangeText={setPortuguese} placeholder="Eu acordo cedo todos os dias" autoCapitalize="sentences" />
-        <WordBreakdown english={english} />
+        <WordBreakdown english={english} portuguese={portuguese} />
 
         {/* Locked: moving a phrase between days would break the course progress. */}
         <View>

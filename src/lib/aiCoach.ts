@@ -38,6 +38,30 @@ export async function teacherReply(history: TeacherTurn[], where: string, learne
   return { reply: out.reply ?? '', fix: out.fix ?? '' };
 }
 
+// ---------- word meanings in context (phrase form) ----------
+
+export type WordMeaning = { w: string; pt: string };
+const WORDS_META = 'aiWords';
+
+/**
+ * Meaning of each word of the phrase in this sentence ("table" next to "mesa" = "mesa", not "tabela").
+ * One call per phrase + translation, then kept on the phone.
+ */
+export async function wordsInContext(english: string, portuguese: string): Promise<WordMeaning[]> {
+  const id = `${english.trim().toLowerCase()}|${portuguese.trim().toLowerCase()}`;
+  let cache: Record<string, WordMeaning[]> = {};
+  try {
+    cache = JSON.parse((await getMeta(WORDS_META)) ?? '{}') as Record<string, WordMeaning[]>;
+  } catch {}
+  if (cache[id]) return cache[id];
+
+  const { words } = await ask<{ words: WordMeaning[] }>({ kind: 'words', english, portuguese });
+  cache[id] = words;
+  // Only the latest 500 phrases.
+  await setMeta(WORDS_META, JSON.stringify(Object.fromEntries(Object.entries(cache).slice(-500))));
+  return words;
+}
+
 // ---------- pronunciation tip ("Você disse") ----------
 
 /** Tips already asked, by "phrase|heard": asking again costs no tokens. */

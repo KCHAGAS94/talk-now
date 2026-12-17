@@ -20,6 +20,13 @@ const TIP_SYSTEM =
   'Responda em português, no máximo 2 frases curtas: qual palavra/som saiu errado e como corrigir, com a pronúncia escrita do jeito brasileiro entre parênteses. ' +
   'Se a diferença for só de escrita (ex.: "8" e "eight"), diga que a pronúncia está certa. Sem saudação, sem markdown.';
 
+const WORDS_SYSTEM =
+  'Recebe uma frase em inglês (1ª linha) e a tradução em português (2ª linha). ' +
+  'Para cada palavra da frase em inglês, na ordem e sem repetir, dê o significado em português NESTA frase, de acordo com a tradução (ex.: "table" numa frase sobre chaves = "mesa"). ' +
+  'Curto: 1 a 3 palavras. Artigo: os artigos em português que ele vira na tradução (ex.: "the" = "as / a"). ' +
+  'Palavra sem equivalente na tradução: explique a função entre parênteses (ex.: "do" no início de pergunta = "(indica pergunta)"). ' +
+  'Responda só com JSON: {"words": [{"w": "palavra em inglês, minúscula", "pt": "significado"}]}.';
+
 function teacherSystem(where: string, learned: string[]): string {
   return (
     `Você é o professor de inglês de um aluno brasileiro iniciante (${where}). Seu foco é corrigir a fala dele. ` +
@@ -45,7 +52,33 @@ const MAX_VOCAB = 150;
 class UserError extends Error {}
 
 type Turn = { role: 'user' | 'assistant'; content: string };
-type AskParams = { system: string; turns: Turn[]; json?: boolean };
+/** `json` = which JSON answer is expected (Claude enforces its schema; Gemini follows the prompt). */
+type AskParams = { system: string; turns: Turn[]; json?: keyof typeof SCHEMAS };
+
+const SCHEMAS = {
+  teacher: {
+    type: 'object',
+    properties: { fix: { type: 'string' }, reply: { type: 'string' } },
+    required: ['fix', 'reply'],
+    additionalProperties: false,
+  },
+  words: {
+    type: 'object',
+    properties: {
+      words: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { w: { type: 'string' }, pt: { type: 'string' } },
+          required: ['w', 'pt'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['words'],
+    additionalProperties: false,
+  },
+};
 
 // ---------- Gemini ----------
 
@@ -91,25 +124,13 @@ async function askClaude({ system, turns, json }: AskParams): Promise<string> {
       max_tokens: 1024,
       output_config: {
         effort: 'low',
-        ...(json
-          ? {
-              format: {
-                type: 'json_schema',
-                schema: {
-                  type: 'object',
-                  properties: { fix: { type: 'string' }, reply: { type: 'string' } },
-                  required: ['fix', 'reply'],
-                  additionalProperties: false,
-                },
-              },
-            }
-          : {}),
+        ...(json ? { format: { type: 'json_schema' as const, schema: SCHEMAS[json] } } : {}),
       },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       system,
-      // Same system prompt every turn: the prompt cache serves it (and earlier turns) for less.
-      ...(json ? { cache_control: { type: 'ephemeral' as const } } : {}),
+      // Teacher: same system prompt every turn, so the prompt cache serves it (and earlier turns) for less.
+      ...(json === 'teacher' ? { cache_control: { type: 'ephemeral' as const } } : {}),
       messages: turns,
     });
   } catch (e) {
@@ -144,6 +165,23 @@ async function handle(body: Record<string, unknown>): Promise<Record<string, unk
     return { tip };
   }
 
+  if (body.kind === 'words') {
+    const english = str(body.english, 300);
+    const portuguese = str(body.portuguese, 300);
+    if (!english) throw new UserError('Pedido inválido.');
+    const raw = await ask({ system: WORDS_SYSTEM, turns: [{ role: 'user', content: `${english}\n${portuguese}` }], json: 'words' });
+    try {
+      const out = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, '')) as { words?: { w?: string; pt?: string }[] };
+      const words = (out.words ?? [])
+        .map((x) => ({ w: str(x.w, 40).toLowerCase(), pt: str(x.pt, 60) }))
+        .filter((x, i, all) => x.w && x.pt && all.findIndex((y) => y.w === x.w) === i);
+      if (!words.length) throw new Error('empty');
+      return { words };
+    } catch {
+      throw new UserError('A IA não mandou as palavras. Tente de novo.');
+    }
+  }
+
   if (body.kind === 'teacher') {
     const where = str(body.where, 80) || 'curso';
     const learned = (Array.isArray(body.learned) ? body.learned : [])
@@ -161,7 +199,7 @@ async function handle(body: Record<string, unknown>): Promise<Record<string, unk
     while (turns.length && turns[0].role !== 'user') turns = turns.slice(1);
     if (!turns.length) throw new UserError('Pedido inválido.');
 
-    const raw = await ask({ system: teacherSystem(where, learned), turns, json: true });
+    const raw = await ask({ system: teacherSystem(where, learned), turns, json: 'teacher' });
     try {
       const out = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, '')) as { reply?: string; fix?: string };
       return { reply: (out.reply ?? '').trim(), fix: (out.fix ?? '').trim() };
