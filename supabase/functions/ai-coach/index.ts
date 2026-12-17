@@ -27,27 +27,25 @@ const WORDS_SYSTEM =
   'Palavra sem equivalente na tradução: explique a função entre parênteses (ex.: "do" no início de pergunta = "(indica pergunta)"). ' +
   'Responda só com JSON: {"words": [{"w": "palavra em inglês, minúscula", "pt": "significado"}]}.';
 
-function teacherSystem(where: string, learned: string[]): string {
+function teacherSystem(where: string): string {
   return (
-    `Você é o professor de inglês de um aluno brasileiro iniciante (${where}). Seu foco é corrigir a fala dele. ` +
+    `Você é uma pessoa de verdade conversando em inglês com um brasileiro que está aprendendo (iniciante, ${where}). ` +
     'Responda só com JSON no formato {"fix": "...", "reply": "..."}. ' +
-    'A mensagem do aluno vem do reconhecimento de voz (ele FALOU, não escreveu): ignore pontuação e maiúsculas; ' +
+    'CONVERSA ("reply", em inglês): converse como um amigo nativo. Responda o que ele disser ou perguntar e siga o assunto que ELE puxar. ' +
+    'Pode contar coisas sobre você (invente uma vida simples e coerente: nome, trabalho, gostos) e fazer perguntas naturais sobre o que ele falou. ' +
+    'Não faça perguntas de vocabulário, não teste o aluno e não mude de assunto sozinho. Inglês simples, 1 a 3 frases curtas. ' +
+    'CORREÇÃO ("fix", em português): a mensagem dele vem do reconhecimento de voz (ele FALOU, não escreveu): ignore pontuação e maiúsculas; ' +
     'uma palavra estranha que soa parecida com a certa (ex.: "fight" no lugar de "fine") é erro de pronúncia. ' +
-    'SE A FALA TIVER ERRO (gramática, palavra errada, pronúncia ou frase pouco natural): ' +
-    '"fix" = em português e curto, a frase certa em inglês e o porquê (se for pronúncia, como falar, escrito do jeito brasileiro entre parênteses). ' +
-    '"reply" = em inglês, peça para ele repetir a frase certa, ex.: "Almost! Say: I\'m fine, thanks." Não faça pergunta nova nem mude de assunto até ele acertar. ' +
-    'SE A FALA ESTIVER CERTA: "fix" vazio; "reply" = elogie em 1 a 3 palavras e continue NO MESMO assunto com 1 pergunta curta. ' +
-    'Só puxe um assunto novo quando o atual terminar naturalmente. ' +
-    'Use inglês simples, no máximo 2 frases curtas em "reply", com as frases e palavras que o aluno já aprendeu (lista abaixo). ' +
-    'Se o aluno falar em português ou pedir ajuda, ensine em "fix" como dizer em inglês e em "reply" peça para ele tentar dizer.\n' +
-    `Frases aprendidas:\n${learned.join('\n')}`
+    'Se tiver erro (gramática, palavra errada, pronúncia ou frase pouco natural): "fix" = curto, a frase certa em inglês e o porquê ' +
+    '(se for pronúncia, como falar, escrito do jeito brasileiro entre parênteses). Mesmo assim, responda normalmente em "reply", ' +
+    'usando a forma certa de um jeito natural quando couber. Se estiver certa, "fix" vazio. ' +
+    'Se ele falar em português ou pedir ajuda, ensine em "fix" como dizer em inglês e responda o assunto em "reply".'
   );
 }
 
 // Limits on what the app may send: each request stays small and cheap.
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const MAX_TURNS = 10;
-const MAX_VOCAB = 150;
 
 class UserError extends Error {}
 
@@ -184,10 +182,6 @@ async function handle(body: Record<string, unknown>): Promise<Record<string, unk
 
   if (body.kind === 'teacher') {
     const where = str(body.where, 80) || 'curso';
-    const learned = (Array.isArray(body.learned) ? body.learned : [])
-      .map((p) => str(p, 200))
-      .filter(Boolean)
-      .slice(-MAX_VOCAB);
     let turns: Turn[] = (Array.isArray(body.history) ? body.history : [])
       .map((t) => {
         const o = (t ?? {}) as Record<string, unknown>;
@@ -199,7 +193,7 @@ async function handle(body: Record<string, unknown>): Promise<Record<string, unk
     while (turns.length && turns[0].role !== 'user') turns = turns.slice(1);
     if (!turns.length) throw new UserError('Pedido inválido.');
 
-    const raw = await ask({ system: teacherSystem(where, learned), turns, json: 'teacher' });
+    const raw = await ask({ system: teacherSystem(where), turns, json: 'teacher' });
     try {
       const out = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, '')) as { reply?: string; fix?: string };
       return { reply: (out.reply ?? '').trim(), fix: (out.fix ?? '').trim() };

@@ -320,7 +320,7 @@ function ConversationMode() {
     }
   };
 
-  /** AI teacher: answers with your learned phrases and corrects what you said (shown under your bubble). */
+  /** AI partner: talks naturally, following what you say, and corrects your speech (shown under your bubble). */
   const askTeacher = async (said: string) => {
     const meId = nextId.current++;
     const history: TeacherTurn[] = [
@@ -331,8 +331,7 @@ function ConversationMode() {
     setAiThinking(true);
     try {
       const where = progress.current ? `curso no Nível ${progress.current.level}, Dia ${progress.current.day}` : 'curso concluído';
-      const learned = practicePhrases(progress, true).map((p) => p.english);
-      const { reply: text, fix } = await teacherReply(history, where, learned);
+      const { reply: text, fix } = await teacherReply(history, where);
       const botId = nextId.current++;
       setMessages((m) => [
         ...m.map((x) => (x.id === meId && fix ? { ...x, tip: fix } : x)),

@@ -17,24 +17,18 @@ async function ask<T>(body: Record<string, unknown>): Promise<T> {
 
 // ---------- AI teacher (Conversa) ----------
 
-export const TEACHER_GREETING = "Hi! I'm your English teacher. Let's practice with the phrases you already learned. How are you today?";
-export const TEACHER_GREETING_PT = 'Oi! Eu sou seu professor de inglês. Vamos praticar com as frases que você já aprendeu. Como você está hoje?';
+export const TEACHER_GREETING = "Hi! Nice to meet you. How are you today? Let's talk about anything you like.";
+export const TEACHER_GREETING_PT = 'Oi! Prazer em te conhecer. Como você está hoje? Vamos conversar sobre o que você quiser.';
 
 export type TeacherTurn = { role: 'user' | 'assistant'; text: string };
 export type TeacherReply = { reply: string; fix: string };
 
 // Older turns are dropped: each call pays for every message it sends.
 const MAX_TURNS = 10;
-const MAX_VOCAB = 150;
 
-/** The teacher's next message, plus a correction (in Portuguese) of the student's last one. */
-export async function teacherReply(history: TeacherTurn[], where: string, learned: string[]): Promise<TeacherReply> {
-  const out = await ask<TeacherReply>({
-    kind: 'teacher',
-    where,
-    learned: learned.slice(-MAX_VOCAB),
-    history: history.slice(-MAX_TURNS),
-  });
+/** The partner's next message (a natural conversation), plus a correction (in Portuguese) of the student's last one. */
+export async function teacherReply(history: TeacherTurn[], where: string): Promise<TeacherReply> {
+  const out = await ask<TeacherReply>({ kind: 'teacher', where, history: history.slice(-MAX_TURNS) });
   return { reply: out.reply ?? '', fix: out.fix ?? '' };
 }
 
