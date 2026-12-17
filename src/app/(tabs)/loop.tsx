@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { PhraseText } from '@/components/PhraseText';
 import { Card, Chip, EmptyState, SectionLabel, Segmented } from '@/components/ui';
 import {
   NORMAL_RATE,
@@ -18,6 +17,7 @@ import {
   waitMs,
 } from '@/lib/audio';
 import { practicePhrases } from '@/lib/course';
+import { phoneticParts } from '@/lib/phonetics';
 import { getMeta, setMeta } from '@/lib/db';
 import { usePhrases } from '@/lib/PhrasesContext';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -211,7 +211,7 @@ export default function LoopScreen() {
 
         {current ? (
           <View style={styles.phrase}>
-            <PhraseText size="xl" english={current.english} phonetic={current.phonetic} portuguese={current.portuguese} />
+            <HideablePhrase english={current.english} phonetic={current.phonetic} portuguese={current.portuguese} />
           </View>
         ) : (
           <Text style={styles.muted}>Nenhuma frase nas categorias escolhidas.</Text>
@@ -290,6 +290,57 @@ export default function LoopScreen() {
   );
 }
 
+type Part = 'phonetic' | 'english' | 'portuguese';
+const PART_NAME: Record<Part, string> = { phonetic: 'fonética', english: 'inglês', portuguese: 'tradução' };
+
+/**
+ * Phonetic → English → Portuguese, each one hidden/shown with a tap; the eye hides or shows
+ * all three. What is hidden stays hidden for the next phrases (listening practice).
+ */
+function HideablePhrase({ english, phonetic, portuguese }: { english: string; phonetic?: string; portuguese: string }) {
+  const [hidden, setHidden] = useState<Record<Part, boolean>>({ phonetic: false, english: false, portuguese: false });
+  const parts: Part[] = phonetic ? ['phonetic', 'english', 'portuguese'] : ['english', 'portuguese'];
+  const allHidden = parts.every((p) => hidden[p]);
+
+  const toggle = (p: Part) => setHidden((h) => ({ ...h, [p]: !h[p] }));
+  const toggleAll = () => setHidden({ phonetic: !allHidden, english: !allHidden, portuguese: !allHidden });
+
+  const text: Record<Part, string> = { phonetic: phoneticParts(phonetic ?? '', english), english, portuguese };
+  const style: Record<Part, object> = { phonetic: styles.hpPhonetic, english: styles.hpEnglish, portuguese: styles.hpPortuguese };
+
+  return (
+    <View style={styles.hp}>
+      {parts.map((p) => (
+        <Pressable
+          key={p}
+          onPress={() => toggle(p)}
+          hitSlop={6}
+          accessibilityLabel={hidden[p] ? `Mostrar ${PART_NAME[p]}` : `Esconder ${PART_NAME[p]}`}
+          style={({ pressed }) => [styles.hpItem, pressed && { opacity: 0.6 }]}
+        >
+          {hidden[p] ? (
+            <View style={[styles.hpHidden, p === 'english' && styles.hpHiddenBig]}>
+              <Ionicons name="eye-off-outline" size={16} color={colors.textFaint} />
+              <Text style={styles.hpHiddenText}>{PART_NAME[p]}</Text>
+            </View>
+          ) : (
+            <Text style={[style[p], styles.center]}>{text[p]}</Text>
+          )}
+        </Pressable>
+      ))}
+      <Pressable
+        onPress={toggleAll}
+        hitSlop={8}
+        style={({ pressed }) => [styles.hpAll, pressed && { opacity: 0.6 }]}
+        accessibilityLabel={allHidden ? 'Mostrar tudo' : 'Esconder tudo'}
+      >
+        <Ionicons name={allHidden ? 'eye-outline' : 'eye-off-outline'} size={16} color={colors.primary} />
+        <Text style={styles.hpAllText}>{allHidden ? 'Mostrar tudo' : 'Esconder tudo'}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function RoundButton({
   icon,
   onPress,
@@ -333,6 +384,36 @@ function ToggleRow({ label, value, onChange }: { label: string; value: boolean; 
 }
 
 const styles = StyleSheet.create({
+  // Hideable phrase (same sizes as PhraseText "xl").
+  hp: { gap: 14, alignItems: 'center', alignSelf: 'stretch' },
+  hpItem: { alignSelf: 'stretch', alignItems: 'center' },
+  center: { textAlign: 'center' },
+  hpPhonetic: { color: colors.accent, fontStyle: 'italic', fontSize: 22 },
+  hpEnglish: { color: colors.text, fontSize: 36, lineHeight: 44, fontWeight: '800' },
+  hpPortuguese: { color: colors.textMuted, fontSize: 20 },
+  hpHidden: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.border,
+  },
+  hpHiddenBig: { paddingVertical: 14, paddingHorizontal: spacing.xl },
+  hpHiddenText: { color: colors.textFaint, fontSize: 13, fontWeight: '700' },
+  hpAll: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 4,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primaryDim,
+  },
+  hpAllText: { color: colors.primary, fontSize: 13, fontWeight: '800' },
   container: { padding: spacing.lg, gap: spacing.xl, paddingBottom: 48 },
   player: { alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.xl },
   stagePill: {
