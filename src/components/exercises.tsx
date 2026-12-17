@@ -604,6 +604,61 @@ export function BlankExercise({ phrase, all, onAnswered }: ExerciseProps) {
   );
 }
 
+/** Lesson days: same blank, but the word is typed (active recall) instead of picked from options. */
+export function BlankTypeExercise({ phrase, all, onAnswered }: ExerciseProps) {
+  const [quiz] = useState(() => buildBlankQuiz(phrase, all));
+  const [typed, setTyped] = useState('');
+  const [checked, setChecked] = useState<boolean | null>(null);
+
+  const check = () => {
+    if (checked !== null || !typed.trim()) return;
+    // Case, punctuation and curly apostrophes don't matter ("Are" = "are", "don’t" = "don't").
+    const ok = normalizeWord(typed.trim()) === quiz.answer;
+    setChecked(ok);
+    onAnswered(ok);
+    speak(phrase.english);
+  };
+
+  return (
+    <View style={styles.body}>
+      <Prompt label="Escreva a palavra que falta" text={phrase.portuguese} />
+      <Text style={styles.blankSentence}>
+        {quiz.words.map((w, i) =>
+          i === quiz.blankIndex ? (
+            <Text key={i} style={[styles.blank, checked !== null && { color: checked ? colors.success : colors.danger }]}>
+              {checked !== null ? w : '_'.repeat(Math.max(3, quiz.answer.length))}{' '}
+            </Text>
+          ) : (
+            <Text key={i}>{w} </Text>
+          ),
+        )}
+      </Text>
+      <TextInput
+        value={typed}
+        onChangeText={setTyped}
+        onSubmitEditing={check}
+        editable={checked === null}
+        autoFocus
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="done"
+        placeholder="Digite a palavra…"
+        placeholderTextColor={colors.textFaint}
+        style={[
+          inputStyle,
+          styles.blankInput,
+          checked !== null && { borderColor: checked ? colors.success : colors.danger },
+        ]}
+      />
+      {checked === null ? (
+        <Button label="Verificar" icon="checkmark" onPress={check} disabled={!typed.trim()} />
+      ) : (
+        <Verdict correct={checked} text={checked ? 'Isso mesmo!' : `Era "${quiz.answer}"`} />
+      )}
+    </View>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Free mode 3. Treino de fala (shadowing)
 // ---------------------------------------------------------------------------
@@ -676,6 +731,7 @@ const styles = StyleSheet.create({
   verdict: { borderRadius: radius.md, padding: spacing.md },
   blankSentence: { color: colors.text, fontSize: 22, lineHeight: 34, fontWeight: '600' },
   blank: { color: colors.accent, fontWeight: '800' },
+  blankInput: { fontSize: 20, fontWeight: '700' },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   option: { flexGrow: 1, minWidth: '45%', paddingVertical: 14, borderRadius: radius.md, borderWidth: 1, alignItems: 'center' },
   optionText: { color: colors.text, fontSize: 17, fontWeight: '700' },
